@@ -70,6 +70,12 @@ masked), the tests and the release process. In short:
 - `bash test/check_build.sh` checks the package build.
 - CI runs both on every push. To release, run the **Release** workflow on `main`.
 
+## AI disclaimer
+
+This project was developed with [Claude](https://claude.ai), Anthropic's AI assistant, which wrote most
+of the code under my direction. It's tested in CI and on my own Unraid server. As with any plugin that
+runs as root, review the code before you install it.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
