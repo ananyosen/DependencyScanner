@@ -8,7 +8,7 @@ healthchecks, labels and appdata config files. It also reads open connections an
 
 - Plugin name `dependency.scanner`, terminal command `dependency-scanner`, repo
   `ananyosen/DependencyScanner`.
-- Install URL: `https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/dependency.scanner.plg`
+- Install URL (also the `pluginURL` that update checks read): `https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg`
   (Unraid 6.12+).
 - Web page: **Settings > User Utilities > Dependency Scanner**. Deliberately not a Docker tab: it is an
   occasional tool, not an everyday view.
@@ -16,7 +16,7 @@ healthchecks, labels and appdata config files. It also reads open connections an
 ## Layout
 
 ```
-dependency.scanner.plg         Unraid plugin file (version + SHA-256 are written by build.sh)
+dependency.scanner.plg         Unraid plugin file, a template: build.sh fills in version, SHA-256, changelog
 build.sh                       builds dist/dependency.scanner-VERSION-noarch-1.txz, updates the .plg
 src/                           package contents, installed under / on the server
   usr/local/bin/dependency-scanner     wrapper for the CLI
@@ -56,8 +56,8 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
   read-only audit) and `bash test/check_build.sh`. The dev machine is Windows without PHP, so CI is
   where the PHP gets tested.
 - Release: run *Actions > Release* on `main`. In *notes*, separate changes with `;`. The workflow
-  tests, builds, tags, publishes the GitHub release with the `.txz`, then pushes the updated `.plg`
-  to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
+  tests, builds, tags and publishes the GitHub release with the `.txz` and the filled-in `.plg`;
+  nothing is committed back to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
 - The tool has not yet been run on a real Unraid server. Still to check there: detection on real
   containers, the icon, the plugin-list README, the `launch` link, styling in each
   theme, and whether nginx/php-fpm time out long `--deep` scans.

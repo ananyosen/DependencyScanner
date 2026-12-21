@@ -33,7 +33,7 @@ open connections, Unix sockets and shared folders.
 In Unraid, go to **Plugins > Install Plugin** and paste:
 
 ```
-https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/dependency.scanner.plg
+https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg
 ```
 
 Requires Unraid 6.12 or newer.

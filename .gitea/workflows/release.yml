@@ -1,6 +1,7 @@
 name: Release
 
-# Manual, on main: test, build, tag, publish the GitHub release, then push the updated .plg to main.
+# Manual, on main: test, build, tag and publish the GitHub release with the .txz and the filled-in .plg.
+# Servers find updates at releases/latest, so nothing is committed back to main.
 on:
   workflow_dispatch:
     inputs:
@@ -55,23 +56,19 @@ jobs:
           bash build.sh "$VERSION" "$RUNNER_TEMP/notes"
           php test/check_plg.php "$VERSION" "dist/dependency.scanner-$VERSION-noarch-1.txz" --changes
 
-      - name: Tag, publish the release, then update main
+      - name: Tag and publish the release
         env:
           VERSION: ${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           pkg="dist/dependency.scanner-$VERSION-noarch-1.txz"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -qm "Release $VERSION" dependency.scanner.plg
           git tag "$VERSION"
-          git push origin "refs/tags/$VERSION"   # the package must be downloadable before main shows the new .plg
+          git push origin "refs/tags/$VERSION"
           {
             sed -E -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*(-[[:space:]]+)?/- /' "$RUNNER_TEMP/notes"
             echo
-            echo "Install: Plugins > Install Plugin > https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/dependency.scanner.plg"
+            echo "Install: Plugins > Install Plugin > https://github.com/$GITHUB_REPOSITORY/releases/latest/download/dependency.scanner.plg"
             echo
             echo "Package SHA-256: \`$(sha256sum "$pkg" | cut -d' ' -f1)\` (reproducible: \`bash build.sh $VERSION\` on this tag gives the same file)"
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$VERSION" "$pkg" dependency.scanner.plg --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
-          git push origin HEAD:main

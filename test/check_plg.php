@@ -17,7 +17,7 @@ $pkg = "dependency.scanner-$version-noarch-1";
 $a = $xml->attributes();
 if ((string) $a['name'] !== 'dependency.scanner') $err('PLUGIN name is not dependency.scanner');
 if ((string) $a['version'] !== $version) $err("PLUGIN version is '{$a['version']}', want '$version'");
-if ((string) $a['pluginURL'] !== 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/dependency.scanner.plg') $err("pluginURL is '{$a['pluginURL']}'");
+if ((string) $a['pluginURL'] !== 'https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg') $err("pluginURL is '{$a['pluginURL']}'");
 if ((string) $a['min'] === '') $err('PLUGIN has no min Unraid version');
 
 $downloads = [];

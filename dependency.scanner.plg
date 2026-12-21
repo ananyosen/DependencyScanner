@@ -2,26 +2,24 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "dependency.scanner">
 <!ENTITY author    "ananyosen">
-<!ENTITY version   "2026.12.21a">
-<!ENTITY sha256    "ef625a50de231be8c932ec9028e3c02cdd5d5adf07b1d347f8a90b24f45bd4c4">
+<!ENTITY version   "0000.00.00">
+<!ENTITY sha256    "0000000000000000000000000000000000000000000000000000000000000000">
 <!ENTITY repo      "ananyosen/DependencyScanner">
 <!ENTITY launch    "Settings/DependencyScanner">
 <!ENTITY package   "&name;-&version;-noarch-1">
-<!ENTITY pluginURL "https://raw.githubusercontent.com/&repo;/main/&name;.plg">
+<!ENTITY pluginURL "https://github.com/&repo;/releases/latest/download/&name;.plg">
 <!ENTITY packageURL "https://github.com/&repo;/releases/download/&version;/&package;.txz">
 <!ENTITY flashDir  "/boot/config/plugins/&name;">
 <!ENTITY pluginDir "/usr/local/emhttp/plugins/&name;">
 ]>
-<!-- version and sha256 are written by build.sh -->
+<!-- A template: build.sh writes version, sha256 and the changelog entry into the copy attached to each release. -->
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;"
         support="https://github.com/&repo;/issues" icon="sitemap" min="6.12.0">
 
 <CHANGES>
 ##&name;
-###2026.12.21a
-- ui updates and doc changes
-###2026.12.21
-- Initial release
+
+Earlier versions: https://github.com/&repo;/releases
 </CHANGES>
 
 <FILE Run="/bin/bash">
