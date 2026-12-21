@@ -1,7 +1,7 @@
 #!/usr/bin/php
 <?php
 /*
- * docker-deps: find which Docker containers depend on which, including
+ * dependency-scanner: find which Docker containers depend on which, including
  * "soft" dependencies that only exist as a hostname/IP in an env var or
  * config file (e.g. Immich's DB_HOSTNAME=immich_postgres), connections that
  * are open right now, and Unix sockets reached through shared folders.
@@ -11,20 +11,20 @@
  * Run as root on the Unraid server for the live connection check.
  *
  * Usage:
- *   php docker-deps.php                     everything, grouped by what is depended on
- *   php docker-deps.php --target postgres   what uses "postgres", and what it uses
- *   php docker-deps.php --deep              also scan config files in appdata mounts
- *   php docker-deps.php --samples 5         check live connections 5 times (2 s apart)
- *   php docker-deps.php --no-live           skip the live connection check
- *   php docker-deps.php --min high          hide "possible" matches
- *   php docker-deps.php --json              machine-readable output
- *   php docker-deps.php --impactguard       print an ImpactGuard dependencies.json
- *   php docker-deps.php --show-secrets      don't mask passwords/tokens in evidence
- *   php docker-deps.php --all               also list containers with no dependencies
- *   php docker-deps.php --server-ip IP --server-name NAME   add server addresses
- *                                           (both are detected automatically on Unraid)
- *   php docker-deps.php --input inspect.json  use saved `docker inspect` output
- *   php docker-deps.php --version           print the version
+ *   php dependency-scanner.php                     everything, grouped by what is depended on
+ *   php dependency-scanner.php --target postgres   what uses "postgres", and what it uses
+ *   php dependency-scanner.php --deep              also scan config files in appdata mounts
+ *   php dependency-scanner.php --samples 5         check live connections 5 times (2 s apart)
+ *   php dependency-scanner.php --no-live           skip the live connection check
+ *   php dependency-scanner.php --min high          hide "possible" matches
+ *   php dependency-scanner.php --json              machine-readable output
+ *   php dependency-scanner.php --impactguard       print an ImpactGuard dependencies.json
+ *   php dependency-scanner.php --show-secrets      don't mask passwords/tokens in evidence
+ *   php dependency-scanner.php --all               also list containers with no dependencies
+ *   php dependency-scanner.php --server-ip IP --server-name NAME   add server addresses
+ *                                                  (both are detected automatically on Unraid)
+ *   php dependency-scanner.php --input inspect.json  use saved `docker inspect` output
+ *   php dependency-scanner.php --version           print the version
  */
 declare(strict_types=1);
 
@@ -48,7 +48,7 @@ const JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF
 $opt = getopt('', ['target:', 'deep', 'min:', 'json', 'impactguard', 'show-secrets', 'server-ip:', 'server-name:',
     'input:', 'all', 'no-live', 'samples:', 'interval:', 'proc-root:', 'help', 'version']);
 if (isset($opt['version'])) {
-    echo 'docker-deps ', VERSION, "\n";
+    echo 'dependency-scanner ', VERSION, "\n";
     exit(0);
 }
 if (isset($opt['help'])) {
@@ -151,7 +151,7 @@ function nsOwner(string $name): string {
 function nsGroup(string $name): array {
     global $C;
     $owner = nsOwner($name);
-    return array_values(array_filter(array_keys($C), fn($n) => nsOwner($n) === $owner));
+    return array_values(array_filter(array_map('strval', array_keys($C)), fn($n) => nsOwner($n) === $owner));
 }
 function customNets(string $name): array {
     global $C;
@@ -170,6 +170,7 @@ $addIdent = function (string $tok, string $name, string $kind) use (&$ident) {
 };
 $ipOwner = [];  // container IP => container name (the namespace owner)
 foreach ($C as $name => $c) {
+    $name = (string) $name;   // PHP turns a numeric key like "2048" into an int
     $addIdent($name, $name, 'name');
     if ($c['hostname'] !== '' && !str_starts_with($c['id'], $c['hostname'])) $addIdent($c['hostname'], $name, 'hostname');
     foreach ($c['nets'] as $net => $n) {
@@ -178,7 +179,7 @@ foreach ($C as $name => $c) {
     }
 }
 $hostToContainer = [];   // published host port => container names
-foreach ($C as $name => $c) foreach ($c['published'] as $hp => $_) $hostToContainer[$hp][] = $name;
+foreach ($C as $name => $c) foreach ($c['published'] as $hp => $_) $hostToContainer[$hp][] = (string) $name;
 
 // ---------- find dependencies ----------
 $edges = [];   // "from|to" => edge
@@ -231,14 +232,17 @@ function portFor(string $from, string $key, array $h): ?int {
 }
 
 function mask(string $key, string $value, bool $show): string {
-    if ($show) return $value;
-    if (preg_match(SECRETISH, $key)) return '***';
-    return preg_replace('#(://[^:/@\s]*:)[^@\s]+@#', '$1***@', $value);
+    return !$show && preg_match(SECRETISH, $key) ? '***' : maskLine($value, $show);
 }
+// Display only: matching always runs on the real values.
 function maskLine(string $line, bool $show): string {
-    if ($show) return $line;
-    $line = preg_replace('#(://[^:/@\s]*:)[^@\s]+@#', '$1***@', $line);
-    return preg_replace('/((?:pass(?:word)?|pwd|secret|token|api_?key|salt|private_?key)[\w-]*[\'"]?\s*(?:=>|=|:)\s*[\'"]?)[^\'"\s;,]+/i', '$1***', $line);
+    return $show ? $line : preg_replace([
+        '#(://[^:/@\s]*:)[^@\s]+@#',                                                                  // scheme://user:PW@
+        '/((?:pass(?:word)?|pwd|secret|token|api_?key|salt|private_?key)[\w-]*[\'"]?\s*(?:=>|=|:)\s*[\'"]?)[^\'"\s;,&]+/i', // password=PW
+        '/((?:^|\s)(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=))[\'"]?[^\s\'"]+/', // curl -u U:PW, redis-cli -a PW
+        '/((?:^|\s)-p)[^\s\d\'"]\S*/',                                                                // mysql -pPW
+        '/\b((?:basic|bearer)\s+)[A-Za-z0-9+\/=._~-]{8,}/i',                                             // Authorization: Bearer TOKEN
+    ], ['$1***@', '$1***', '$1***', '$1***', '$1***'], $line);
 }
 
 // Match one string (an env value, a config line...) from container $from.
@@ -298,7 +302,7 @@ $matchText = function (string $from, string $key, string $value, string $via, st
 };
 
 foreach ($C as $from => $c) {
-    // Explicit relationships Docker itself knows about.
+    $from = (string) $from;
     if (nsOwner($from) !== $from) {
         $to = nsOwner($from);
         $addEdge($from, $to, 'explicit', 'network mode', "network mode container:$to (shares its network; stops working if $to is down)");
@@ -316,7 +320,7 @@ foreach ($C as $from => $c) {
             $svc = explode(':', $dep)[0];
             foreach ($C as $to => $o) {
                 if ($o['project'] === $c['project'] && $o['service'] === $svc) {
-                    $addEdge($from, $to, 'explicit', 'compose depends_on', "compose depends_on: $svc");
+                    $addEdge($from, (string) $to, 'explicit', 'compose depends_on', "compose depends_on: $svc");
                 }
             }
         }
@@ -368,7 +372,7 @@ foreach ($C as $name => $c) {
         if ($type === 'volume' && !empty($m['Name'])) $key = "volume:{$m['Name']}";
         elseif ($type === 'bind' && !empty($m['Source']) && !preg_match(MOUNT_SKIP, $m['Source'])) $key = normPath($m['Source']);
         else continue;
-        $mountsBy[$key][] = [$name, (bool) ($m['RW'] ?? true), $m['Destination'] ?? ''];
+        $mountsBy[$key][] = [(string) $name, (bool) ($m['RW'] ?? true), $m['Destination'] ?? ''];
     }
 }
 $shared = [];     // folders used by more than one container (directly or nested)
@@ -425,7 +429,7 @@ if ($wantLive && !is_dir("$procRoot/1")) {
         $live['samples']++;
         // 1. Which processes belong to which container (cgroup, plus the container's process tree).
         $idToName = [];
-        foreach ($C as $n => $c) if ($c['id']) $idToName[$c['id']] = $n;
+        foreach ($C as $n => $c) if ($c['id']) $idToName[$c['id']] = (string) $n;
         $pidOwner = []; $children = [];
         foreach (@scandir($procRoot) ?: [] as $pid) {
             if (!ctype_digit($pid)) continue;
@@ -441,7 +445,7 @@ if ($wantLive && !is_dir("$procRoot/1")) {
             $stack = [$c['pid']];
             while ($stack) {
                 $p = array_pop($stack);
-                $pidOwner[$p] ??= $n;
+                $pidOwner[$p] ??= (string) $n;
                 foreach ($children[$p] ?? [] as $ch) $stack[] = $ch;
             }
         }
@@ -516,6 +520,7 @@ if ($wantLive && !is_dir("$procRoot/1")) {
     $live['unix_listeners'] = count($unixSeen);
     foreach ($unixSeen as $hostPath => $owner) {
         foreach ($C as $client => $c) {
+            $client = (string) $client;
             if ($client === $owner) continue;
             foreach ($c['mounts'] as $m) {
                 if (($m['Type'] ?? '') === 'bind' && !empty($m['Source']) && !preg_match(MOUNT_SKIP, $m['Source'])
@@ -532,11 +537,12 @@ if ($wantLive && !is_dir("$procRoot/1")) {
 // ---------- optional: scan config files in appdata ----------
 $deepStats = null;
 if (isset($opt['deep'])) {
-    $deepStats = ['files' => 0, 'skipped_large' => 0, 'capped' => []];
-    $tokens = array_merge(array_keys($ident), $serverAddrs, LOOPBACK);
+    $deepStats = ['files' => 0, 'skipped_large' => 0, 'capped' => [], 'unreadable' => []];
+    $tokens = array_merge(array_map('strval', array_keys($ident)), $serverAddrs, LOOPBACK);
     usort($tokens, fn($a, $b) => strlen($b) <=> strlen($a));
     $quick = '/(?<![A-Za-z0-9_.-])(' . implode('|', array_map(fn($t) => preg_quote($t, '/'), $tokens)) . ')(?![A-Za-z0-9_-])/i';
     foreach ($C as $from => $c) {
+        $from = (string) $from;
         $roots = [];
         foreach ($c['mounts'] as $m) {
             $srcPath = $m['Source'] ?? '';
@@ -544,26 +550,30 @@ if (isset($opt['deep'])) {
         }
         $count = 0;
         foreach (array_unique($roots) as $root) {
-            $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
-                new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-                fn($f, $k, $iter) => $iter->hasChildren() ? (!$f->isLink() && !preg_match(DEEP_SKIP_DIRS, $f->getFilename())) : true
-            ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD);
-            $it->setMaxDepth(6);
-            foreach ($it as $f) {
-                if (!$f->isFile() || $f->isLink() || !preg_match(DEEP_EXT, $f->getFilename())) continue;
-                if ($f->getSize() > 512 * 1024) { $deepStats['skipped_large']++; continue; }
-                if (++$count > 3000) { $deepStats['capped'][] = $from; break 2; }
-                $text = @file_get_contents($f->getPathname());
-                if ($text === false || str_contains(substr($text, 0, 1024), "\0")) continue;
-                $deepStats['files']++;
-                if (!preg_match($quick, $text)) continue;
-                foreach (preg_split('/\R/', $text) as $i => $line) {
-                    if (strlen($line) > 2000 || !preg_match($quick, $line)) continue;
-                    $rel = substr($f->getPathname(), strlen(rtrim($root, '/')) + 1);
-                    $shown = trim(maskLine(trim($line), $showSecrets));
-                    if (strlen($shown) > 140) $shown = substr($shown, 0, 137) . '...';
-                    $matchText($from, '', $line, 'config file', "$rel:" . ($i + 1) . "  $shown", (bool) preg_match(HOSTISH, $line));
+            try {
+                $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+                    new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+                    fn($f, $k, $iter) => $iter->hasChildren() ? (!$f->isLink() && !preg_match(DEEP_SKIP_DIRS, $f->getFilename())) : true
+                ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD);
+                $it->setMaxDepth(6);
+                foreach ($it as $f) {
+                    if (!$f->isFile() || $f->isLink() || !preg_match(DEEP_EXT, $f->getFilename())) continue;
+                    if ($f->getSize() > 512 * 1024) { $deepStats['skipped_large']++; continue; }
+                    if (++$count > 3000) { $deepStats['capped'][] = $from; break 2; }
+                    $text = @file_get_contents($f->getPathname());
+                    if ($text === false || str_contains(substr($text, 0, 1024), "\0")) continue;
+                    $deepStats['files']++;
+                    if (!preg_match($quick, $text)) continue;
+                    foreach (preg_split('/\R/', $text) as $i => $line) {
+                        if (strlen($line) > 2000 || !preg_match($quick, $line)) continue;
+                        $rel = substr($f->getPathname(), strlen(rtrim($root, '/')) + 1);
+                        $shown = trim(maskLine(trim($line), $showSecrets));
+                        if (strlen($shown) > 140) $shown = substr($shown, 0, 137) . '...';
+                        $matchText($from, '', $line, 'config file', "$rel:" . ($i + 1) . "  $shown", (bool) preg_match(HOSTISH, $line));
+                    }
                 }
+            } catch (UnexpectedValueException) {   // e.g. a stale network mount
+                $deepStats['unreadable'][] = $root;
             }
         }
     }
@@ -589,7 +599,7 @@ if (isset($opt['impactguard'])) {
 }
 if (isset($opt['json'])) {
     $containers = [];
-    foreach ($C as $n => $c) $containers[] = ['name' => $n, 'running' => $c['running'], 'network_mode' => $c['mode']];
+    foreach ($C as $n => $c) $containers[] = ['name' => (string) $n, 'running' => $c['running'], 'network_mode' => $c['mode']];
     echo json_encode(['tool_version' => VERSION, 'generated_at' => gmdate('c'), 'server_addresses' => $serverAddrs,
         'live_check' => $live, 'deep_scan' => $deepStats, 'containers' => $containers, 'edges' => $edges,
         'shared_folders' => $shared, 'impactguard' => $impactguard], JSON_FLAGS), "\n";
@@ -620,9 +630,9 @@ $printShared = function (array $list) {
 if (isset($opt['target'])) {
     $want = strtolower($opt['target']);
     $t = null;
-    foreach ($C as $n => $_) if (strtolower($n) === $want) $t = $n;
+    foreach ($C as $n => $_) if (strtolower((string) $n) === $want) $t = (string) $n;
     if ($t === null) {
-        $close = array_filter(array_keys($C), fn($n) => str_contains(strtolower($n), $want));
+        $close = array_filter(array_keys($C), fn($n) => str_contains(strtolower((string) $n), $want));
         fail("no container named '{$opt['target']}'" . ($close ? '. Did you mean: ' . implode(', ', $close) : ''));
     }
     $users = array_filter($edges, fn($e) => $e['to'] === $t);
@@ -641,6 +651,7 @@ if (isset($opt['target'])) {
     uksort($groups, fn($a, $b) => [count($groups[$b]), $a] <=> [count($groups[$a]), $b]);
     printf("%d containers, %d dependenc%s found%s.\n\n", count($C), count($edges), count($edges) === 1 ? "y" : "ies", $min === 'possible' ? '' : " (min: $min)");
     foreach ($groups as $to => $es) {
+        $to = (string) $to;
         $state = isset($C[$to]) ? ($C[$to]['running'] ? '' : ' (stopped)') : (str_starts_with($to, '[host]') ? '' : ' (not installed!)');
         echo "$to$state  <- used by " . count($es) . ":\n";
         foreach ($es as $e) $line($e, $e['from'], '<-');
@@ -661,14 +672,15 @@ if ($live['status'] === 'done') {
     echo "Live check skipped: {$live['reason']}.\n";
 }
 if ($deepStats) {
-    printf("Config scan: %d files read%s%s.\n", $deepStats['files'],
+    printf("Config scan: %d files read%s%s%s.\n", $deepStats['files'],
         $deepStats['skipped_large'] ? ", {$deepStats['skipped_large']} large files skipped" : '',
-        $deepStats['capped'] ? ', stopped early (3000 files) for ' . implode(', ', $deepStats['capped']) : '');
+        $deepStats['capped'] ? ', stopped early (3000 files) for ' . implode(', ', $deepStats['capped']) : '',
+        $deepStats['unreadable'] ? ', could not open ' . implode(', ', $deepStats['unreadable']) : '');
 } else {
     echo "Tip: add --deep to also scan config files in appdata (finds DB hosts set inside the app, e.g. Nextcloud).\n";
 }
 
 function fail(string $msg): never {
-    fwrite(STDERR, "docker-deps: $msg\n");
+    fwrite(STDERR, "dependency-scanner: $msg\n");
     exit(1);
 }

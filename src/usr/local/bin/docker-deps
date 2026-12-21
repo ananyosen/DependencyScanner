@@ -1,3 +1,0 @@
-#!/bin/sh
-# docker-deps command, installed by the docker-deps Unraid plugin.
-exec /usr/bin/php /usr/local/emhttp/plugins/docker-deps/docker-deps.php "$@"

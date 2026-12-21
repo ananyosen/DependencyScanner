@@ -1,0 +1,7 @@
+Menu="Utilities"
+Title="Dependency Scanner"
+Icon="sitemap"
+Tag="sitemap"
+Markdown="false"
+---
+<?php require '/usr/local/emhttp/plugins/dependency.scanner/include/page.php'; ?>

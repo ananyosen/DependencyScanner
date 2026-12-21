@@ -1,23 +1,23 @@
 <?php
-// Checks docker-deps.plg after build.sh: it parses, and its package entry points at the built file.
-//   php test/check_plg.php VERSION dist/docker-deps-VERSION-noarch-1.txz [--changes]
+// Checks dependency.scanner.plg after build.sh: it parses, and its package entry points at the built file.
+//   php test/check_plg.php VERSION dist/dependency.scanner-VERSION-noarch-1.txz [--changes]
 declare(strict_types=1);
 
 [$self, $version, $pkgFile] = array_pad($argv, 3, '');
 $wantChanges = in_array('--changes', $argv, true);
-$plg = dirname(__DIR__) . '/docker-deps.plg';
+$plg = dirname(__DIR__) . '/dependency.scanner.plg';
 $errors = [];
 $err = function (string $m) use (&$errors) { $errors[] = $m; };
 
 // Entities are expanded the way Unraid's plugin manager reads the file.
 $xml = @simplexml_load_file($plg, 'SimpleXMLElement', LIBXML_NOENT | LIBXML_NOCDATA);
-if ($xml === false) { fwrite(STDERR, "check_plg: docker-deps.plg is not valid XML\n"); exit(1); }
+if ($xml === false) { fwrite(STDERR, "check_plg: dependency.scanner.plg is not valid XML\n"); exit(1); }
 
-$pkg = "docker-deps-$version-noarch-1";
+$pkg = "dependency.scanner-$version-noarch-1";
 $a = $xml->attributes();
-if ((string) $a['name'] !== 'docker-deps') $err('PLUGIN name is not docker-deps');
+if ((string) $a['name'] !== 'dependency.scanner') $err('PLUGIN name is not dependency.scanner');
 if ((string) $a['version'] !== $version) $err("PLUGIN version is '{$a['version']}', want '$version'");
-if ((string) $a['pluginURL'] !== 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/docker-deps.plg') $err("pluginURL is '{$a['pluginURL']}'");
+if ((string) $a['pluginURL'] !== 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/dependency.scanner.plg') $err("pluginURL is '{$a['pluginURL']}'");
 if ((string) $a['min'] === '') $err('PLUGIN has no min Unraid version');
 
 $downloads = [];
@@ -29,7 +29,7 @@ if (count($downloads) !== 1) {
     $name = (string) $f->attributes()['Name'];
     $url = trim((string) $f->URL);
     $sha = strtolower(trim((string) $f->SHA256));
-    if ($name !== "/boot/config/plugins/docker-deps/$pkg.txz") $err("package FILE Name is '$name'");
+    if ($name !== "/boot/config/plugins/dependency.scanner/$pkg.txz") $err("package FILE Name is '$name'");
     if ($url !== "https://github.com/ananyosen/DependencyScanner/releases/download/$version/$pkg.txz") $err("package URL is '$url'");
     if (!str_starts_with((string) $f->attributes()['Run'], 'upgradepkg --install-new')) $err('package is not installed with upgradepkg --install-new');
     if (!is_file($pkgFile)) $err("no built package at $pkgFile");
@@ -44,8 +44,8 @@ foreach ($xml->FILE as $f) {
 }
 
 $changes = (string) $xml->CHANGES;
-if (!str_contains($changes, '##docker-deps')) $err('CHANGES lost its ##docker-deps heading');
+if (!str_contains($changes, '##dependency.scanner')) $err('CHANGES lost its ##dependency.scanner heading');
 if ($wantChanges && !preg_match('/^###' . preg_quote($version, '/') . '$/m', $changes)) $err("CHANGES has no ###$version entry");
 
 if ($errors) { fwrite(STDERR, "check_plg:\n  " . implode("\n  ", $errors) . "\n"); exit(1); }
-echo "check_plg: docker-deps.plg is valid for $version\n";
+echo "check_plg: dependency.scanner.plg is valid for $version\n";

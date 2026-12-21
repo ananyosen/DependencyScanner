@@ -1,9 +1,9 @@
-# docker-deps: Docker container dependencies for Unraid
+# Dependency Scanner: Docker container dependencies for Unraid
 
 An Unraid plugin that answers: *if I stop or change this container, what else breaks?*
 
 Unraid has no dependency view, and many dependencies exist only as a string. Immich's
-`DB_HOSTNAME=immich_postgres` is one example. docker-deps finds dependencies from:
+`DB_HOSTNAME=immich_postgres` is one example. Dependency Scanner finds dependencies from:
 
 - **Docker itself:** `container:X` network mode, `--link`, `--volumes-from`, Compose `depends_on`
   and `docker.sock` mounts.
@@ -23,24 +23,24 @@ three commands: `docker ps`, `docker inspect` and `ip addr show`.
 In Unraid, go to **Plugins > Install Plugin** and paste:
 
 ```
-https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/docker-deps.plg
+https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/dependency.scanner.plg
 ```
 
 Requires Unraid 6.12 or newer.
 
 ## Use
 
-- **Web page:** **Docker > Dependencies**, or **Settings > User Utilities > Docker Dependencies**.
+- **Web page:** **Docker > Dependencies**, or **Settings > User Utilities > Dependency Scanner**.
   Click **Scan**, then filter by container or confidence. Click a container name to see what it
   uses and what uses it.
-- **Terminal:** `docker-deps --help`. Some examples:
+- **Terminal:** `dependency-scanner --help`. Some examples:
 
   ```bash
-  docker-deps --target immich_postgres                    # what uses it, and what it uses
-  docker-deps --deep --samples 5 --target immich_postgres  # thorough: config files + 5 live checks
-  docker-deps --min high                                   # hide "possible" matches
-  docker-deps --json                                       # machine-readable
-  docker-deps --impactguard                                # dependencies.json for the ImpactGuard plugin
+  dependency-scanner --target immich_postgres                    # what uses it, and what it uses
+  dependency-scanner --deep --samples 5 --target immich_postgres  # thorough: config files + 5 live checks
+  dependency-scanner --min high                                   # hide "possible" matches
+  dependency-scanner --json                                       # machine-readable
+  dependency-scanner --impactguard                                # dependencies.json for the ImpactGuard plugin
   ```
 
 Scanning appdata config files ("also scan appdata config files", `--deep`) can wake array disks if
@@ -49,12 +49,12 @@ your appdata lives on the array.
 ## Verify a release
 
 Packages are built reproducibly by GitHub Actions. To check one, check out the release tag and run
-`bash build.sh VERSION`. The SHA-256 must match the one in `docker-deps.plg` and in the release
+`bash build.sh VERSION`. The SHA-256 must match the one in `dependency.scanner.plg` and in the release
 notes.
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for how detection works, the rules (read-only, single-file CLI, secrets
+See [AGENTS.md](AGENTS.md) for the layout, the rules (read-only, single-file CLI, secrets
 masked), the tests and the release process. In short:
 
 - `php test/run_tests.php` runs the fixture tests and the read-only audit.

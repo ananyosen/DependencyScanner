@@ -1,18 +1,18 @@
 <?xml version='1.0' standalone='yes'?>
 <!DOCTYPE PLUGIN [
-<!ENTITY name      "docker-deps">
+<!ENTITY name      "dependency.scanner">
 <!ENTITY author    "ananyosen">
 <!ENTITY version   "0000.00.00">
 <!ENTITY sha256    "0000000000000000000000000000000000000000000000000000000000000000">
 <!ENTITY repo      "ananyosen/DependencyScanner">
-<!ENTITY launch    "Settings/DockerDeps">
+<!ENTITY launch    "Settings/DependencyScanner">
 <!ENTITY package   "&name;-&version;-noarch-1">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/&repo;/main/&name;.plg">
 <!ENTITY packageURL "https://github.com/&repo;/releases/download/&version;/&package;.txz">
 <!ENTITY flashDir  "/boot/config/plugins/&name;">
 <!ENTITY pluginDir "/usr/local/emhttp/plugins/&name;">
 ]>
-<!-- version and sha256 above are written by build.sh during a release. Do not edit them by hand. -->
+<!-- version and sha256 are written by build.sh -->
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;"
         support="https://github.com/&repo;/issues" icon="sitemap" min="6.12.0">
 
@@ -20,7 +20,6 @@
 ##&name;
 </CHANGES>
 
-<!-- Remove cached packages of other versions from the flash drive. -->
 <FILE Run="/bin/bash">
 <INLINE>
 find &flashDir; -maxdepth 1 -name '&name;-*.txz' ! -name '&package;.txz' -delete 2>/dev/null
@@ -28,7 +27,6 @@ exit 0
 </INLINE>
 </FILE>
 
-<!-- The package: downloaded once to the flash drive, checked, installed on every boot. -->
 <FILE Name="&flashDir;/&package;.txz" Run="upgradepkg --install-new --reinstall">
 <URL>&packageURL;</URL>
 <SHA256>&sha256;</SHA256>
@@ -37,9 +35,9 @@ exit 0
 <FILE Run="/bin/bash">
 <INLINE>
 echo ""
-echo "docker-deps &version; is installed."
-echo "Open Docker > Dependencies, or Settings > User Utilities > Docker Dependencies,"
-echo "or run 'docker-deps --help' in a terminal."
+echo "Dependency Scanner &version; is installed."
+echo "Open Docker > Dependencies, or Settings > User Utilities > Dependency Scanner,"
+echo "or run 'dependency-scanner --help' in a terminal."
 echo ""
 </INLINE>
 </FILE>
@@ -49,7 +47,7 @@ echo ""
 removepkg &package;
 rm -rf &pluginDir;
 rm -rf &flashDir;
-echo "docker-deps is removed."
+echo "Dependency Scanner is removed."
 </INLINE>
 </FILE>
 

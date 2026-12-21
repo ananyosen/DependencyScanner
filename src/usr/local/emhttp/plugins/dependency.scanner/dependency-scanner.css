@@ -1,0 +1,39 @@
+/* dependency-scanner page. Colors are translucent or inherited so it reads on light and dark Unraid themes. */
+.ds { margin: 0 0 20px; }
+.ds-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 8px 0; }
+.ds-bar[hidden] { display: none; }
+.ds-bar label { white-space: nowrap; cursor: pointer; }
+.ds-bar input[type=button] { margin: 0; }
+.ds-bar select { min-width: 0; margin: 0 0 0 4px; }
+.ds-status { opacity: .85; }
+.ds-error, .ds-warn { color: #e5484d; }
+.ds-muted { opacity: .65; font-weight: normal; }
+.ds-intro { max-width: 60em; margin-top: 12px; }
+.ds-intro li { margin: 4px 0; }
+.ds-count { margin: 14px 0 4px; font-weight: 600; }
+.ds-h { margin: 22px 0 6px; font-size: 1.1em; }
+.ds-h a, .ds-name { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.ds-host { font-style: italic; }
+.ds-table { width: 100%; border-collapse: collapse; margin: 0 0 8px; table-layout: auto; }
+.ds-table thead td { font-weight: 600; opacity: .75; border-bottom: 1px solid rgba(128, 128, 128, .45); }
+.ds-table td { padding: 5px 10px 5px 0; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(128, 128, 128, .18); }
+.ds-who { width: 18em; white-space: nowrap; }
+.ds-conf { width: 6.5em; }
+.ds-evlist { list-style: none; margin: 0; padding: 0; }
+.ds-evlist li, .ds-table details li { margin: 0 0 3px; list-style: none; }
+.ds-table details ul { margin: 2px 0 0; padding: 0; }
+.ds-table details summary { cursor: pointer; opacity: .75; }
+.ds-ev { font-family: monospace; word-break: break-word; }
+.ds-note { margin: 1px 0 2px 6.8em; color: #d4a72c; font-size: .92em; }
+.ds-badge { display: inline-block; min-width: 5.6em; padding: 0 5px; border-radius: 3px; text-align: center;
+  font-size: .85em; font-weight: 600; line-height: 1.6; vertical-align: baseline; }
+.ds-explicit { background: rgba(46, 160, 67, .22); color: #3fb950; }
+.ds-observed { background: rgba(46, 160, 67, .22); color: #3fb950; outline: 1px dashed rgba(63, 185, 80, .6); }
+.ds-high { background: rgba(56, 139, 253, .2); color: #4c8ff5; }
+.ds-possible { background: rgba(128, 128, 128, .22); color: inherit; opacity: .85; }
+.ds-summary { margin-top: 18px; opacity: .85; }
+.ds-summary p { margin: 2px 0; }
+.ds-ig { margin-top: 14px; }
+.ds-ig summary { cursor: pointer; font-weight: 600; }
+.ds-ig textarea { width: 100%; max-width: 60em; font-family: monospace; font-size: .9em; }
+.ds-footer { margin-top: 18px; font-size: .85em; opacity: .55; }

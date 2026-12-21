@@ -40,7 +40,8 @@ $all = [
     c('immich_server', ['nets' => ['immich' => ['ip' => '172.20.0.10']], 'publish' => [2283 => '2283/tcp'], 'env' => [
         'DB_HOSTNAME=immich_postgres', 'DB_USERNAME=postgres', 'DB_PASSWORD=hunter2', 'DB_DATABASE_NAME=immich',
         'REDIS_HOSTNAME=immich_redis', 'IMMICH_MACHINE_LEARNING_URL=http://immich_machine_learning:3003',
-        'DB_URL=postgresql://immich:sup3rs3cret@immich_postgres:5432/immich']]),
+        'DB_URL=postgresql://immich:sup3rs3cret@immich_postgres:5432/immich',
+        'ConnectionStrings__Default=Host=immich_postgres;Port=5432;Password=connpw1']]),   // secret inside a value
     c('immich_postgres', ['nets' => ['immich' => ['ip' => '172.20.0.2']]]),
     c('immich_redis', ['nets' => ['immich' => ['ip' => '172.20.0.3']]]),
     c('immich_machine_learning', ['nets' => ['immich' => ['ip' => '172.20.0.4']]]),
@@ -48,10 +49,13 @@ $all = [
     c('postgres', ['publish' => [5432 => '5432/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.2']]]),
     // Reaches postgres through the server IP, port in a separate variable.
     c('grafana', ['publish' => [3000 => '3000/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.3']],
-        'env' => ['GF_DATABASE_TYPE=postgres', 'GF_DATABASE_HOST=192.168.1.10', 'GF_DATABASE_PORT=5432', 'GF_DATABASE_PASSWORD=grafpw']]),
+        'env' => ['GF_DATABASE_TYPE=postgres', 'GF_DATABASE_HOST=192.168.1.10', 'GF_DATABASE_PORT=5432', 'GF_DATABASE_PASSWORD=grafpw',
+            'GF_DATABASE_URL=postgres://192.168.1.10:5432/grafana?user=g&password=qspw5']]),
     // Nextcloud keeps its DB and Redis hosts in config.php, not env vars.
-    c('nextcloud', ['publish' => [444 => '443/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.4']], 'appdata' => 'nextcloud']),
-    c('mariadb', ['publish' => [3306 => '3306/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.5']], 'appdata' => 'mariadb']),
+    c('nextcloud', ['publish' => [444 => '443/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.4']], 'appdata' => 'nextcloud',
+        'cmd' => ['sh', '-c', 'redis-cli -h redis -a cmdpw3 ping && mysql -h 192.168.1.10 -pmypw4 -e "select 1"']]),
+    c('mariadb', ['publish' => [3306 => '3306/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.5']], 'appdata' => 'mariadb',
+        'mounts' => [["$appdata/locked", '/locked', true]]]),   // an appdata folder that cannot be opened
     c('redis', ['publish' => [6379 => '6379/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.6']]]),
     // VPN pattern: qbittorrent uses gluetun's network; sonarr reaches it via gluetun.
     $gluetun,
@@ -81,9 +85,12 @@ $all = [
     c('pihole', ['nets' => ['br0' => ['ip' => '192.168.1.50']]]),
     c('adguardhome-sync', ['nets' => ['bridge' => ['ip' => '172.17.0.7']], 'env' => ['ORIGIN_URL=http://192.168.1.50:80', 'ORIGIN_PASSWORD=x']]),
     // Bait: words that happen to equal container names.
-    c('homepage', ['nets' => ['proxynet' => ['ip' => '172.30.0.9']], 'env' => ['CACHE_TYPE=redis', 'HOMEPAGE_VAR_TITLE=my server'],
+    c('homepage', ['nets' => ['proxynet' => ['ip' => '172.30.0.9']], 'env' => ['CACHE_TYPE=redis', 'HOMEPAGE_VAR_TITLE=my server',
+        'HOMEPAGE_VAR_GAME_URL=http://2048:8080'],
         'mounts' => [['/var/run/docker.sock', '/var/run/docker.sock', false], ['/etc/localtime', '/etc/localtime', false]],
-        'health' => ['CMD-SHELL', 'wget -q --spider http://grafana:3000/api/health || exit 1']]),
+        'health' => ['CMD-SHELL', "curl -fsu admin:hcpw2 -H 'Authorization: Bearer tok3n12345678' http://grafana:3000/api/health || exit 1"]]),
+    // An all-digit name becomes an int array key in PHP.
+    c('2048', ['nets' => ['proxynet' => ['ip' => '172.30.0.20']]]),
 ];
 file_put_contents("$root/inspect.json", json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
@@ -109,4 +116,6 @@ file_put_contents("$appdata/sonarr/config.xml", "<Config>\n  <Port>8989</Port>\n
 file_put_contents("$appdata/sonarr/Backups/old.xml", "<Host>immich_postgres</Host>\n");                // skipped dir
 @mkdir("$appdata/mariadb", 0777, true);
 file_put_contents("$appdata/mariadb/custom.cnf", "[mysqld]\nbind-address=0.0.0.0\n");
+@mkdir("$appdata/locked", 0777, true);
+chmod("$appdata/locked", 0);
 echo "fixture written\n";

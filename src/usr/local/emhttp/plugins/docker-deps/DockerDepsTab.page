@@ -1,6 +1,0 @@
-Menu="Docker:3"
-Title="Dependencies"
-Tag="sitemap"
-Markdown="false"
----
-<?php require '/usr/local/emhttp/plugins/docker-deps/include/page.php'; ?>

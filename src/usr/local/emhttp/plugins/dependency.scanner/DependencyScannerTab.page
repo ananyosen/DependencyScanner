@@ -1,0 +1,6 @@
+Menu="Docker:3"
+Title="Dependencies"
+Tag="sitemap"
+Markdown="false"
+---
+<?php require '/usr/local/emhttp/plugins/dependency.scanner/include/page.php'; ?>

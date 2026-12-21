@@ -28,7 +28,7 @@ jobs:
         run: find src test \( -name '*.php' -o -name '*.page' \) -print0 | xargs -0 -n1 php -l
 
       - name: Check JavaScript syntax
-        run: node --check src/usr/local/emhttp/plugins/docker-deps/docker-deps.js
+        run: node --check src/usr/local/emhttp/plugins/dependency.scanner/dependency-scanner.js
 
       - name: Fixture tests and read-only audit
         run: php test/run_tests.php
