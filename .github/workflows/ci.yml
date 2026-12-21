@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Unraid 6.12 ships PHP 8.2, Unraid 7 ships PHP 8.3.
+        php: ['8.2', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+
+      - name: Lint PHP and page files
+        run: find src test \( -name '*.php' -o -name '*.page' \) -print0 | xargs -0 -n1 php -l
+
+      - name: Check JavaScript syntax
+        run: node --check src/usr/local/emhttp/plugins/docker-deps/docker-deps.js
+
+      - name: Fixture tests and read-only audit
+        run: php test/run_tests.php
+
+      - name: Build and check the package and .plg
+        run: bash test/check_build.sh

@@ -1,0 +1,85 @@
+name: Release
+
+# Run by hand from the Actions tab, on main. It tests, builds the package, writes the new
+# version, SHA-256 and changelog into docker-deps.plg, publishes a GitHub release with the
+# package, and pushes the .plg to main. Unraid servers see the update from that .plg.
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'What changed, one change per line (becomes the changelog entry)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: none
+
+      - name: Test
+        run: |
+          php test/run_tests.php
+          bash test/check_build.sh
+
+      - name: Pick the version (today's date, plus a letter for a second release today)
+        id: version
+        run: |
+          base="$(date -u +%Y.%m.%d)"
+          for suffix in '' a b c d e f g h i j k l m n o p q r s t u v w x y z; do
+            if ! git rev-parse -q --verify "refs/tags/$base$suffix" >/dev/null; then
+              echo "version=$base$suffix" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "every version for $base is taken" >&2
+          exit 1
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes"
+          bash build.sh "$VERSION" "$RUNNER_TEMP/notes"
+          php test/check_plg.php "$VERSION" "dist/docker-deps-$VERSION-noarch-1.txz" --changes
+
+      - name: Tag, publish the release, then update main
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pkg="dist/docker-deps-$VERSION-noarch-1.txz"
+          sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docker-deps.plg
+          git commit -m "Release $VERSION"
+          git tag "$VERSION"
+          # The package must be downloadable before servers can see the new .plg on main.
+          git push origin "refs/tags/$VERSION"
+          {
+            sed -e '/^[[:space:]]*$/d' -e 's/^[[:space:]]*-*[[:space:]]*/- /' "$RUNNER_TEMP/notes"
+            echo
+            echo "Install: Plugins > Install Plugin > https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docker-deps.plg"
+            echo
+            echo "Package SHA-256: \`$sha\` (reproducible: \`bash build.sh $VERSION\` on this tag gives the same file)"
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$VERSION" "$pkg" docker-deps.plg --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          git push origin HEAD:main

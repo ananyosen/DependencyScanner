@@ -1,0 +1,12 @@
+           |-----handy-ruler------------------------------------------------------|
+docker-deps: docker-deps (Docker container dependency finder for Unraid)
+docker-deps:
+docker-deps: Shows which containers depend on which: Docker links and network
+docker-deps: modes, hostnames and IPs in env vars, labels, healthchecks and
+docker-deps: appdata config files, open connections between containers, Unix
+docker-deps: sockets and shared folders. Read-only.
+docker-deps:
+docker-deps: https://github.com/ananyosen/DependencyScanner
+docker-deps:
+docker-deps:
+docker-deps:

@@ -1,0 +1,51 @@
+<?php
+// Checks docker-deps.plg after build.sh: it parses, and its package entry points at the built file.
+//   php test/check_plg.php VERSION dist/docker-deps-VERSION-noarch-1.txz [--changes]
+declare(strict_types=1);
+
+[$self, $version, $pkgFile] = array_pad($argv, 3, '');
+$wantChanges = in_array('--changes', $argv, true);
+$plg = dirname(__DIR__) . '/docker-deps.plg';
+$errors = [];
+$err = function (string $m) use (&$errors) { $errors[] = $m; };
+
+// Entities are expanded the way Unraid's plugin manager reads the file.
+$xml = @simplexml_load_file($plg, 'SimpleXMLElement', LIBXML_NOENT | LIBXML_NOCDATA);
+if ($xml === false) { fwrite(STDERR, "check_plg: docker-deps.plg is not valid XML\n"); exit(1); }
+
+$pkg = "docker-deps-$version-noarch-1";
+$a = $xml->attributes();
+if ((string) $a['name'] !== 'docker-deps') $err('PLUGIN name is not docker-deps');
+if ((string) $a['version'] !== $version) $err("PLUGIN version is '{$a['version']}', want '$version'");
+if ((string) $a['pluginURL'] !== 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/docker-deps.plg') $err("pluginURL is '{$a['pluginURL']}'");
+if ((string) $a['min'] === '') $err('PLUGIN has no min Unraid version');
+
+$downloads = [];
+foreach ($xml->FILE as $f) if (isset($f->URL)) $downloads[] = $f;
+if (count($downloads) !== 1) {
+    $err('want exactly one FILE with a URL, found ' . count($downloads));
+} else {
+    $f = $downloads[0];
+    $name = (string) $f->attributes()['Name'];
+    $url = trim((string) $f->URL);
+    $sha = strtolower(trim((string) $f->SHA256));
+    if ($name !== "/boot/config/plugins/docker-deps/$pkg.txz") $err("package FILE Name is '$name'");
+    if ($url !== "https://github.com/ananyosen/DependencyScanner/releases/download/$version/$pkg.txz") $err("package URL is '$url'");
+    if (!str_starts_with((string) $f->attributes()['Run'], 'upgradepkg --install-new')) $err('package is not installed with upgradepkg --install-new');
+    if (!is_file($pkgFile)) $err("no built package at $pkgFile");
+    elseif ($sha !== hash_file('sha256', $pkgFile)) $err("SHA256 in .plg ($sha) does not match $pkgFile (" . hash_file('sha256', $pkgFile) . ')');
+}
+
+$remove = '';
+foreach ($xml->FILE as $f) if (str_contains((string) $f->attributes()['Method'], 'remove')) $remove .= (string) $f->INLINE;
+if (!str_contains($remove, "removepkg $pkg")) $err("the remove script does not run 'removepkg $pkg'");
+foreach ($xml->FILE as $f) {
+    if (isset($f->INLINE) && preg_match('/&(?!amp;|lt;|gt;)|<!ENTITY/', (string) $f->INLINE)) $err('an INLINE script contains an unexpanded entity');
+}
+
+$changes = (string) $xml->CHANGES;
+if (!str_contains($changes, '##docker-deps')) $err('CHANGES lost its ##docker-deps heading');
+if ($wantChanges && !preg_match('/^###' . preg_quote($version, '/') . '$/m', $changes)) $err("CHANGES has no ###$version entry");
+
+if ($errors) { fwrite(STDERR, "check_plg:\n  " . implode("\n  ", $errors) . "\n"); exit(1); }
+echo "check_plg: docker-deps.plg is valid for $version\n";

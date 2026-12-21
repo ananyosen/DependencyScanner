@@ -1,0 +1,112 @@
+<?php
+// Builds a docker-inspect-shaped fixture plus appdata config files for testing.
+$root = $argv[1];
+$appdata = "$root/mnt/user/appdata";
+$n = 0;
+function c(string $name, array $o = []): array {
+    global $n, $appdata;
+    $id = hash('sha256', $name);
+    $nets = [];
+    foreach ($o['nets'] ?? [] as $net => $spec) {
+        $nets[$net] = ['IPAddress' => $spec['ip'] ?? '', 'Aliases' => $spec['aliases'] ?? null, 'DNSNames' => array_merge([$name, substr($id, 0, 12)], $spec['aliases'] ?? [])];
+    }
+    $ports = [];
+    foreach ($o['publish'] ?? [] as $hp => $cp) $ports[$cp] = [['HostIp' => '', 'HostPort' => (string) $hp]];
+    $mounts = [];
+    if (!empty($o['appdata'])) $mounts[] = ['Type' => 'bind', 'Source' => "$appdata/{$o['appdata']}", 'Destination' => '/config', 'RW' => true];
+    foreach ($o['mounts'] ?? [] as [$src, $dst, $rw]) $mounts[] = ['Type' => str_starts_with($src, 'vol:') ? 'volume' : 'bind',
+        'Name' => str_starts_with($src, 'vol:') ? substr($src, 4) : null, 'Source' => str_starts_with($src, 'vol:') ? '/var/lib/docker/volumes/' . substr($src, 4) . '/_data' : $src, 'Destination' => $dst, 'RW' => $rw];
+    return [
+        'Id' => $id, 'Name' => "/$name",
+        'State' => ['Running' => $o['running'] ?? true],
+        'Config' => [
+            'Hostname' => substr($id, 0, 12), 'Image' => $o['image'] ?? "example/$name",
+            'Env' => array_merge($o['env'] ?? [], ['PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin', 'TZ=Europe/Berlin']),
+            'Cmd' => $o['cmd'] ?? null, 'Entrypoint' => null,
+            'ExposedPorts' => array_fill_keys(array_merge(array_values($o['publish'] ?? []), $o['expose'] ?? []), new stdClass),
+            'Healthcheck' => isset($o['health']) ? ['Test' => $o['health']] : null,
+            'Labels' => array_merge(['net.unraid.docker.managed' => 'dockerman', 'net.unraid.docker.webui' => 'http://[IP]:[PORT:8080]/',
+                'org.opencontainers.image.source' => 'https://github.com/example/' . $name], $o['labels'] ?? []),
+        ],
+        'HostConfig' => ['NetworkMode' => $o['mode'] ?? (array_key_first($o['nets'] ?? []) ?? 'bridge'), 'PortBindings' => $ports,
+            'Links' => null, 'VolumesFrom' => null, 'ExtraHosts' => $o['extra'] ?? null],
+        'NetworkSettings' => ['Networks' => $nets, 'Ports' => $ports],
+        'Mounts' => $mounts,
+    ];
+}
+$gluetun = c('gluetun', ['nets' => ['proxynet' => ['ip' => '172.30.0.5']], 'publish' => [8080 => '8080/tcp']]);
+$all = [
+    // Immich: the case from the question. Names only resolve via the custom network's DNS.
+    c('immich_server', ['nets' => ['immich' => ['ip' => '172.20.0.10']], 'publish' => [2283 => '2283/tcp'], 'env' => [
+        'DB_HOSTNAME=immich_postgres', 'DB_USERNAME=postgres', 'DB_PASSWORD=hunter2', 'DB_DATABASE_NAME=immich',
+        'REDIS_HOSTNAME=immich_redis', 'IMMICH_MACHINE_LEARNING_URL=http://immich_machine_learning:3003',
+        'DB_URL=postgresql://immich:sup3rs3cret@immich_postgres:5432/immich']]),
+    c('immich_postgres', ['nets' => ['immich' => ['ip' => '172.20.0.2']]]),
+    c('immich_redis', ['nets' => ['immich' => ['ip' => '172.20.0.3']]]),
+    c('immich_machine_learning', ['nets' => ['immich' => ['ip' => '172.20.0.4']]]),
+    // A standalone postgres on the default bridge, published on the server.
+    c('postgres', ['publish' => [5432 => '5432/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.2']]]),
+    // Reaches postgres through the server IP, port in a separate variable.
+    c('grafana', ['publish' => [3000 => '3000/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.3']],
+        'env' => ['GF_DATABASE_TYPE=postgres', 'GF_DATABASE_HOST=192.168.1.10', 'GF_DATABASE_PORT=5432', 'GF_DATABASE_PASSWORD=grafpw']]),
+    // Nextcloud keeps its DB and Redis hosts in config.php, not env vars.
+    c('nextcloud', ['publish' => [444 => '443/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.4']], 'appdata' => 'nextcloud']),
+    c('mariadb', ['publish' => [3306 => '3306/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.5']], 'appdata' => 'mariadb']),
+    c('redis', ['publish' => [6379 => '6379/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.6']]]),
+    // VPN pattern: qbittorrent uses gluetun's network; sonarr reaches it via gluetun.
+    $gluetun,
+    c('qbittorrent', ['mode' => 'container:' . $gluetun['Id'], 'expose' => ['8080/tcp'], 'mounts' => [['/mnt/user/data/downloads', '/downloads', true]]]),
+    // Behind gluetun too, reaching qbittorrent on localhost.
+    c('prowlarr', ['mode' => 'container:' . $gluetun['Id'], 'expose' => ['9696/tcp'], 'env' => ['QBIT_URL=http://localhost:8080']]),
+    c('sonarr', ['nets' => ['proxynet' => ['ip' => '172.30.0.6']], 'appdata' => 'sonarr', 'running' => false, 'mounts' => [['/mnt/user/data', '/data', true]]]),
+    // Plex on host network; Tautulli reaches it by the server's hostname.
+    c('plex', ['mode' => 'host', 'expose' => ['32400/tcp'], 'mounts' => [['/mnt/cache/data/media', '/media', false]]]),
+    c('tautulli', ['nets' => ['bridge' => ['ip' => '172.17.0.8']], 'env' => ['PLEX_URL=http://tower:32400']]),
+    // MQTT broker; Home Assistant (host network) uses localhost, zigbee2mqtt uses host.docker.internal.
+    c('mosquitto', ['publish' => [1883 => '1883/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.9']]]),
+    c('homeassistant', ['mode' => 'host', 'expose' => ['8123/tcp'], 'env' => ['MQTT_HOST=localhost', 'MQTT_PORT=1883']]),
+    c('zigbee2mqtt', ['nets' => ['bridge' => ['ip' => '172.17.0.10']], 'extra' => ['host.docker.internal:host-gateway'],
+        'env' => ['ZIGBEE2MQTT_CONFIG_MQTT_SERVER=mqtt://host.docker.internal:1883'], 'mounts' => [['vol:z2m_data', '/app/data', true]]]),
+    c('z2m-backup', ['nets' => ['bridge' => ['ip' => '172.17.0.11']], 'mounts' => [['vol:z2m_data', '/backup/z2m', false]]]),
+    // Compose stack (e.g. via Compose Manager): explicit depends_on plus env.
+    c('paperless-webserver-1', ['nets' => ['paperless_default' => ['ip' => '172.40.0.4', 'aliases' => ['webserver']]],
+        'labels' => ['com.docker.compose.project' => 'paperless', 'com.docker.compose.service' => 'webserver',
+            'com.docker.compose.depends_on' => 'broker:service_started:false,db:service_started:false'],
+        'env' => ['PAPERLESS_REDIS=redis://broker:6379', 'PAPERLESS_DBHOST=db']]),
+    c('paperless-broker-1', ['nets' => ['paperless_default' => ['ip' => '172.40.0.2', 'aliases' => ['broker']]],
+        'labels' => ['com.docker.compose.project' => 'paperless', 'com.docker.compose.service' => 'broker']]),
+    c('paperless-db-1', ['nets' => ['paperless_default' => ['ip' => '172.40.0.3', 'aliases' => ['db']]],
+        'labels' => ['com.docker.compose.project' => 'paperless', 'com.docker.compose.service' => 'db']]),
+    // Container with its own LAN IP on br0, referenced by IP.
+    c('pihole', ['nets' => ['br0' => ['ip' => '192.168.1.50']]]),
+    c('adguardhome-sync', ['nets' => ['bridge' => ['ip' => '172.17.0.7']], 'env' => ['ORIGIN_URL=http://192.168.1.50:80', 'ORIGIN_PASSWORD=x']]),
+    // Bait: words that happen to equal container names.
+    c('homepage', ['nets' => ['proxynet' => ['ip' => '172.30.0.9']], 'env' => ['CACHE_TYPE=redis', 'HOMEPAGE_VAR_TITLE=my server'],
+        'mounts' => [['/var/run/docker.sock', '/var/run/docker.sock', false], ['/etc/localtime', '/etc/localtime', false]],
+        'health' => ['CMD-SHELL', 'wget -q --spider http://grafana:3000/api/health || exit 1']]),
+];
+file_put_contents("$root/inspect.json", json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+@mkdir("$appdata/nextcloud/www/nextcloud/config", 0777, true);
+file_put_contents("$appdata/nextcloud/www/nextcloud/config/config.php", <<<'PHP'
+<?php
+$CONFIG = array (
+  'dbtype' => 'mysql',
+  'dbhost' => '192.168.1.10:3306',
+  'dbname' => 'nextcloud',
+  'dbuser' => 'nextcloud',
+  'dbpassword' => 'Sup3rSecretDbPw',
+  'memcache.locking' => '\\OC\\Memcache\\Redis',
+  'redis' => array ('host' => 'redis', 'port' => 6379),
+  'overwrite.cli.url' => 'https://cloud.example.com',
+);
+PHP);
+@mkdir("$appdata/nextcloud/log", 0777, true);
+file_put_contents("$appdata/nextcloud/log/nextcloud.log", "connect to postgres failed\n");   // skipped dir
+@mkdir("$appdata/sonarr", 0777, true);
+file_put_contents("$appdata/sonarr/config.xml", "<Config>\n  <Port>8989</Port>\n  <PostgresHost></PostgresHost>\n</Config>\n");
+@mkdir("$appdata/sonarr/Backups", 0777, true);
+file_put_contents("$appdata/sonarr/Backups/old.xml", "<Host>immich_postgres</Host>\n");                // skipped dir
+@mkdir("$appdata/mariadb", 0777, true);
+file_put_contents("$appdata/mariadb/custom.cnf", "[mysqld]\nbind-address=0.0.0.0\n");
+echo "fixture written\n";
