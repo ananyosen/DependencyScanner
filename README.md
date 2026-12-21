@@ -55,6 +55,22 @@ Requires Unraid 6.12 or newer.
 Scanning appdata config files ("also scan appdata config files", `--deep`) can wake array disks if
 your appdata lives on the array.
 
+## Limitations
+
+It finds what is written down as text or seen during the scan. It does not support specific apps or
+file formats one by one, so it misses:
+
+- **Settings kept in databases or binary files.** Only text config files are read; SQLite and other
+  binary files are skipped. Sonarr, Radarr, Lidarr and Prowlarr keep their download clients, indexers
+  and linked apps in SQLite, so those links show up only if a connection happens to be open during a
+  live check.
+- **Text config files it doesn't recognise:** files without a known extension (`.conf`, `.yml`,
+  `.json`, `.xml`, `.ini`, `.env`, ...), files over 512 KB, and anything more than 6 folders deep.
+- **Traffic through a reverse-proxy domain**, such as `https://photos.example.com`.
+- **Connections that open and close between live checks.**
+
+So treat an empty result as "nothing found", not "nothing depends on it".
+
 ## Verify a release
 
 Packages are built reproducibly by GitHub Actions. To check one, check out the release tag and run
