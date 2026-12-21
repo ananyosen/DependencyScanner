@@ -18,7 +18,6 @@
  *   php dependency-scanner.php --no-live           skip the live connection check
  *   php dependency-scanner.php --min high          hide "possible" matches
  *   php dependency-scanner.php --json              machine-readable output
- *   php dependency-scanner.php --impactguard       print an ImpactGuard dependencies.json
  *   php dependency-scanner.php --show-secrets      don't mask passwords/tokens in evidence
  *   php dependency-scanner.php --all               also list containers with no dependencies
  *   php dependency-scanner.php --server-ip IP --server-name NAME   add server addresses
@@ -45,7 +44,7 @@ const LOOPBACK = ['localhost', '127.0.0.1', 'ip6-localhost'];
 // Config files can hold any bytes; never let one bad line turn the whole JSON output into nothing.
 const JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 
-$opt = getopt('', ['target:', 'deep', 'min:', 'json', 'impactguard', 'show-secrets', 'server-ip:', 'server-name:',
+$opt = getopt('', ['target:', 'deep', 'min:', 'json', 'show-secrets', 'server-ip:', 'server-name:',
     'input:', 'all', 'no-live', 'samples:', 'interval:', 'proc-root:', 'help', 'version']);
 if (isset($opt['version'])) {
     echo 'dependency-scanner ', VERSION, "\n";
@@ -583,26 +582,12 @@ if (isset($opt['deep'])) {
 $edges = array_values(array_filter($edges, fn($e) => RANK[$e['confidence']] >= RANK[$min]));
 usort($edges, fn($a, $b) => [$a['to'], RANK[$b['confidence']], $a['from']] <=> [$b['to'], RANK[$a['confidence']], $b['from']]);
 
-// Entries for ImpactGuard's dependencies.json: likely or stronger, to installed containers only.
-$impactguard = [];
-foreach ($edges as $e) {
-    // ImpactGuard already sees shared network namespaces itself; host resources are not containers.
-    if (RANK[$e['confidence']] >= RANK['high'] && $e['via'] !== 'network mode' && isset($C[$e['to']])) {
-        $impactguard["{$e['from']}|{$e['to']}"] = ['from' => $e['from'], 'to' => $e['to'], 'relation' => 'requires'];
-    }
-}
-$impactguard = array_slice(array_values($impactguard), 0, 256);
-
-if (isset($opt['impactguard'])) {
-    echo json_encode(['version' => 1, 'dependencies' => $impactguard], JSON_FLAGS), "\n";
-    exit(0);
-}
 if (isset($opt['json'])) {
     $containers = [];
     foreach ($C as $n => $c) $containers[] = ['name' => (string) $n, 'running' => $c['running'], 'network_mode' => $c['mode']];
     echo json_encode(['tool_version' => VERSION, 'generated_at' => gmdate('c'), 'server_addresses' => $serverAddrs,
         'live_check' => $live, 'deep_scan' => $deepStats, 'containers' => $containers, 'edges' => $edges,
-        'shared_folders' => $shared, 'impactguard' => $impactguard], JSON_FLAGS), "\n";
+        'shared_folders' => $shared], JSON_FLAGS), "\n";
     exit(0);
 }
 

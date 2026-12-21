@@ -127,16 +127,6 @@
     return '<div class="ds-summary"><p>' + parts.join('</p><p>') + '</p></div>';
   }
 
-  function impactguardHtml() {
-    var deps = data.impactguard || [];
-    if (!deps.length) return '';
-    return '<details class="ds-ig"><summary>ImpactGuard dependencies.json (' + plural(deps.length, 'entry', 'entries') + ')</summary>' +
-      '<p>Likely and stronger dependencies between installed containers, in the format the ImpactGuard plugin reads. ' +
-      'Review it, then save it yourself as <code>/boot/config/plugins/impactguard/dependencies.json</code>. ' +
-      'This plugin never writes that file.</p><textarea readonly rows="12" spellcheck="false">' +
-      esc(JSON.stringify({ version: 1, dependencies: deps }, null, 2)) + '</textarea></details>';
-  }
-
   function render() {
     if (!data) return;
     saveOptions();
@@ -164,7 +154,7 @@
       var lonely = data.containers.filter(function (c) { return !involved[c.name]; }).map(function (c) { return c.name; });
       if (lonely.length) html += '<p class="ds-muted">No dependencies found for: ' + esc(lonely.join(', ')) + '</p>';
     }
-    el('ds-result').innerHTML = html + summaryHtml() + impactguardHtml();
+    el('ds-result').innerHTML = html + summaryHtml();
   }
 
   function download() {

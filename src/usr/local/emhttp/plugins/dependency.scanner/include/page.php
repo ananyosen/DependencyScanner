@@ -5,25 +5,30 @@ $dsV = rawurlencode($dsVersion);
 ?>
 <link rel="stylesheet" href="/plugins/dependency.scanner/dependency-scanner.css?v=<?= $dsV ?>">
 <div id="ds-root" class="ds">
-  <div class="ds-bar">
-    <input type="button" id="ds-scan" value="Scan">
-    <label title="Reads config files in each container's appdata folder. Finds database hosts set inside apps (e.g. Nextcloud's config.php). Can wake array disks if appdata is on the array.">
-      <input type="checkbox" id="ds-deep"> Also scan appdata config files</label>
-    <label title="Looks for open connections between containers this many times, 2 seconds apart, to catch connections that come and go.">
-      Live checks <select id="ds-samples">
-        <option value="1">1</option><option value="3">3 (4 s)</option><option value="5">5 (8 s)</option><option value="10">10 (18 s)</option>
-      </select></label>
-    <span id="ds-status" class="ds-status"></span>
-  </div>
-  <div id="ds-filters" class="ds-bar" hidden>
-    <label>Show <select id="ds-min">
+  <!-- Unraid's native settings layout (label column + control column), so the theme sizes the controls. -->
+  <dl>
+    <dt>Scan appdata config files:</dt>
+    <dd><input type="checkbox" id="ds-deep">
+      <span class="ds-hint">finds database hosts set inside apps (e.g. Nextcloud's config.php); can wake array disks</span></dd>
+    <dt>Live checks:</dt>
+    <dd><select id="ds-samples">
+      <option value="1">1</option><option value="3">3 (4 s)</option><option value="5">5 (8 s)</option><option value="10">10 (18 s)</option>
+    </select></dd>
+    <dt>&nbsp;</dt>
+    <dd><input type="button" id="ds-scan" value="Scan"> <span id="ds-status" class="ds-status"></span></dd>
+  </dl>
+  <dl id="ds-filters" hidden>
+    <dt>Show:</dt>
+    <dd><select id="ds-min">
       <option value="1">everything</option>
       <option value="2">likely and stronger</option>
       <option value="3">explicit and observed only</option>
-    </select></label>
-    <label>Container <select id="ds-target"><option value="">all</option></select></label>
-    <input type="button" id="ds-download" value="Download JSON">
-  </div>
+    </select></dd>
+    <dt>Container:</dt>
+    <dd><select id="ds-target"><option value="">all</option></select></dd>
+    <dt>&nbsp;</dt>
+    <dd><input type="button" id="ds-download" value="Download JSON"></dd>
+  </dl>
   <div id="ds-result">
     <div class="ds-intro">
       <p>Finds which containers depend on which, so you know what breaks before you stop or change one.

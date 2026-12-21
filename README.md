@@ -18,6 +18,16 @@ evidence behind it. Passwords and tokens are masked.
 **It is read-only.** It never changes containers or files and never connects to anything. It runs
 three commands: `docker ps`, `docker inspect` and `ip addr show`.
 
+## Why it exists
+
+Upgrading Immich to v4 meant upgrading its Postgres container too. Before doing that, I wanted to know
+whether any other container also used that Postgres. Unraid had no way to show this.
+
+This plugin is inspired by [ImpactGuard](https://github.com/alexphillips-dev/ImpactGuard). It's a
+separate project with no fancy UI, tailor-made for my own use case. It looks for every sign that one
+container depends on another: what Docker records, hostnames and IPs in env vars and config files,
+open connections, Unix sockets and shared folders.
+
 ## Install
 
 In Unraid, go to **Plugins > Install Plugin** and paste:
@@ -40,7 +50,6 @@ Requires Unraid 6.12 or newer.
   dependency-scanner --deep --samples 5 --target immich_postgres  # thorough: config files + 5 live checks
   dependency-scanner --min high                                   # hide "possible" matches
   dependency-scanner --json                                       # machine-readable
-  dependency-scanner --impactguard                                # dependencies.json for the ImpactGuard plugin
   ```
 
 Scanning appdata config files ("also scan appdata config files", `--deep`) can wake array disks if
@@ -60,3 +69,7 @@ masked), the tests and the release process. In short:
 - `php test/run_tests.php` runs the fixture tests and the read-only audit.
 - `bash test/check_build.sh` checks the package build.
 - CI runs both on every push. To release, run the **Release** workflow on `main`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

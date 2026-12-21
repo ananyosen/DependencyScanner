@@ -27,7 +27,7 @@ function json(array $args): array {
     [$out, $err, $code] = cli(array_merge($args, ['--json']));
     $d = json_decode($out, true);
     check(is_array($d) && $code === 0, '--json output parses', $err);
-    return is_array($d) ? $d : ['edges' => [], 'containers' => [], 'shared_folders' => [], 'impactguard' => []];
+    return is_array($d) ? $d : ['edges' => [], 'containers' => [], 'shared_folders' => []];
 }
 function sameEdges(array $d, array $want, string $what): void {
     $got = [];
@@ -118,13 +118,6 @@ check($root || (count($d['deep_scan']['unreadable'] ?? []) === 1 && str_ends_wit
 check(count($d['containers']) === 26 && ($d['tool_version'] ?? null) === 'dev', 'JSON lists 26 containers and tool_version');
 check(in_array('2048', array_column($d['containers'], 'name'), true), 'an all-digit container name stays a string in JSON');
 check(array_column(array_filter($d['containers'], fn($c) => !$c['running']), 'name') === ['sonarr'], 'JSON marks sonarr as stopped');
-
-$ig = $d['impactguard'];
-check(count($ig) === 15, 'impactguard: 15 entries (no possible, network-mode or host edges)', json_encode($ig));
-check(!array_filter($ig, fn($x) => $x['to'] === 'gluetun' || str_starts_with($x['to'], '[host]') || $x['relation'] !== 'requires'), 'impactguard entries are container "requires" edges');
-[$out, , $code] = cli(array_merge($S, ['--impactguard']));
-$igOut = json_decode($out, true);
-check($code === 0 && ($igOut['version'] ?? null) === 1 && $igOut['dependencies'] === $ig, '--impactguard prints version 1 with the same entries as --json');
 
 [$json] = cli(array_merge($S, ['--json']));
 $leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678'],
