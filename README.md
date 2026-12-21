@@ -40,7 +40,7 @@ Requires Unraid 6.12 or newer.
 
 ## Use
 
-- **Web page:** **Docker > Dependencies**, or **Settings > User Utilities > Dependency Scanner**.
+- **Web page:** **Settings > User Utilities > Dependency Scanner**.
   Click **Scan**, then filter by container or confidence. Click a container name to see what it
   uses and what uses it.
 - **Terminal:** `dependency-scanner --help`. Some examples:

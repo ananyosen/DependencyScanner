@@ -10,7 +10,8 @@ healthchecks, labels and appdata config files. It also reads open connections an
   `ananyosen/DependencyScanner`.
 - Install URL: `https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/dependency.scanner.plg`
   (Unraid 6.12+).
-- Web page: **Docker > Dependencies** and **Settings > User Utilities > Dependency Scanner**.
+- Web page: **Settings > User Utilities > Dependency Scanner**. Deliberately not a Docker tab: it is an
+  occasional tool, not an everyday view.
 
 ## Layout
 
@@ -21,8 +22,8 @@ src/                           package contents, installed under / on the server
   usr/local/bin/dependency-scanner     wrapper for the CLI
   usr/local/emhttp/plugins/dependency.scanner/
     dependency-scanner.php     the CLI: all detection logic (single file, PHP 8, no dependencies)
-    DependencyScanner*.page    Settings > User Utilities entry and Docker tab
-    include/page.php           shared page body; include/scan.php: POST endpoint, runs the CLI with --json
+    DependencyScanner.page     the web page (Settings > User Utilities)
+    include/scan.php           POST endpoint: runs the CLI with --json
     dependency-scanner.js/.css page rendering and styles
 test/                          fixtures, run_tests.php, check_plg.php, check_build.sh
 .github/workflows/             ci.yml (every push), release.yml (manual); .gitea/workflows mirrors them
@@ -58,7 +59,7 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
   tests, builds, tags, publishes the GitHub release with the `.txz`, then pushes the updated `.plg`
   to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
 - The tool has not yet been run on a real Unraid server. Still to check there: detection on real
-  containers, menu placement and icons, the plugin-list README, the `launch` link, styling in each
+  containers, the icon, the plugin-list README, the `launch` link, styling in each
   theme, and whether nginx/php-fpm time out long `--deep` scans.
 
 ## Known blind spots

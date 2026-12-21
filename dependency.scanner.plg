@@ -40,7 +40,7 @@ exit 0
 <INLINE>
 echo ""
 echo "Dependency Scanner &version; is installed."
-echo "Open Docker > Dependencies, or Settings > User Utilities > Dependency Scanner,"
+echo "Open Settings > User Utilities > Dependency Scanner,"
 echo "or run 'dependency-scanner --help' in a terminal."
 echo ""
 </INLINE>

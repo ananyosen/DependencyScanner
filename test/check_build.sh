@@ -21,7 +21,7 @@ echo "$LIST"
 if awk '$2 != "0/0"' <<<"$LIST" | grep -q .; then fail "entries not owned by 0/0"; fi
 if grep -qE ' \./?$' <<<"$LIST"; then fail "the archive has a ./ entry (would change the permissions of /)"; fi
 for f in install/slack-desc usr/local/bin/dependency-scanner \
-         usr/local/emhttp/plugins/dependency.scanner/{dependency-scanner.php,dependency-scanner.js,dependency-scanner.css,README.md,DependencyScanner.page,DependencyScannerTab.page,include/page.php,include/scan.php}; do
+         usr/local/emhttp/plugins/dependency.scanner/{dependency-scanner.php,dependency-scanner.js,dependency-scanner.css,README.md,DependencyScanner.page,include/scan.php}; do
   grep -qE " $f\$" <<<"$LIST" || fail "missing $f"
 done
 for f in usr/local/bin/dependency-scanner usr/local/emhttp/plugins/dependency.scanner/dependency-scanner.php; do

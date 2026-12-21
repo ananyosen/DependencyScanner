@@ -195,7 +195,7 @@ $dangerous = array_flip(['file_put_contents', 'fopen', 'unlink', 'rename', 'mkdi
     'socket_create', 'socket_connect', 'mail', 'unserialize', 'putenv', 'error_log', 'move_uploaded_file', 'ftp_connect',
     'posix_kill', 'proc_nice', 'dl', 'ini_set', 'set_include_path', 'fwrite(not STDERR)',
     'eval', 'include', 'include_once', 'require', 'require_once', '`backtick`']);
-foreach ([[$cli, 'CLI', 'shell_exec', 3], ["$plugin/include/scan.php", 'web endpoint', 'proc_open', 1], ["$plugin/include/page.php", 'page body', null, 0]] as [$file, $what, $allowed, $times]) {
+foreach ([[$cli, 'CLI', 'shell_exec', 3], ["$plugin/include/scan.php", 'web endpoint', 'proc_open', 1], ["$plugin/DependencyScanner.page", 'page', null, 0]] as [$file, $what, $allowed, $times]) {
     $c = calls($file);
     if ($allowed) check(($c[$allowed] ?? 0) === $times, "$what calls $allowed exactly $times time(s)", 'found ' . ($c[$allowed] ?? 0));
     unset($c[$allowed]);
@@ -203,10 +203,8 @@ foreach ([[$cli, 'CLI', 'shell_exec', 3], ["$plugin/include/scan.php", 'web endp
     check(!$bad, "$what has no other write, exec, network or include calls", json_encode($bad));
 }
 check(str_contains(file_get_contents("$plugin/include/scan.php"), "!== 'POST'"), 'web endpoint refuses anything but POST (so the CSRF check applies)');
-foreach (['DependencyScanner.page', 'DependencyScannerTab.page'] as $page) {
-    $p = file_get_contents("$plugin/$page");
-    check(str_contains($p, "\n---\n") && str_contains($p, "require '/usr/local/emhttp/plugins/dependency.scanner/include/page.php'"), "$page has a header and includes the shared body");
-}
+$p = file_get_contents("$plugin/DependencyScanner.page");
+check(str_starts_with($p, 'Menu="Utilities"') && str_contains($p, "\n---\n"), 'DependencyScanner.page is a Settings > User Utilities page');
 
 rmTree($tmp);
 echo "\n$passed passed, $failed failed\n";
