@@ -14,34 +14,44 @@ $dsV = rawurlencode($dsVersion);
 ?>
 <link rel="stylesheet" href="/plugins/dependency.scanner/dependency-scanner.css?v=<?= $dsV ?>">
 <div id="ds-root" class="ds">
-  <!-- Unraid's native settings layout (label column + control column); each control column is one row (see .ds dd in the CSS). -->
-  <dl>
-    <dt>Scan appdata config files:</dt>
-    <dd><input type="checkbox" id="ds-deep">
-      <span class="ds-hint">finds database hosts set inside apps (e.g. Nextcloud's config.php); can wake array disks</span></dd>
-    <dt>Watch live connections for:</dt>
-    <dd><select id="ds-duration">
-      <option value="0">one check</option><option value="10">10 seconds</option><option value="30">30 seconds</option>
-      <option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option>
-      <option value="custom">custom&hellip;</option>
-    </select>
-      <span id="ds-custom-box" hidden><input type="number" id="ds-custom" class="ds-custom" min="0" max="<?= $dsMax ?>" step="1" value="600"> seconds (up to <?= $dsMax ?>)</span>
+  <!-- Each setting is one flex row (label, control, hint); no <dl>, whose theme styles stack the controls. -->
+  <div class="ds-settings">
+    <div class="ds-row">
+      <label class="ds-label" for="ds-deep">Scan appdata config files:</label>
+      <input type="checkbox" id="ds-deep">
+      <span class="ds-hint">finds database hosts set inside apps (e.g. Nextcloud's config.php); can wake array disks</span>
+    </div>
+    <div class="ds-row">
+      <label class="ds-label" for="ds-duration">Watch live connections for:</label>
+      <select id="ds-duration">
+        <option value="0">one check</option><option value="10">10 seconds</option><option value="30">30 seconds</option>
+        <option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option>
+        <option value="custom">custom&hellip;</option>
+      </select>
+      <span id="ds-custom-box" class="ds-row-part" hidden><input type="number" id="ds-custom" class="ds-custom" min="0" max="<?= $dsMax ?>" step="1" value="600"> seconds (up to <?= $dsMax ?>)</span>
       <input type="button" id="ds-scan" value="Scan"><input type="button" id="ds-stop" value="Stop" hidden>
-      <span class="ds-hint">checks every <?= $dsInterval ?> s; longer catches apps that connect now and then</span></dd>
-    <dt class="ds-status-row">&nbsp;</dt>
-    <dd class="ds-status-row"><span id="ds-status" class="ds-status"></span></dd>
-  </dl>
-  <dl id="ds-filters" hidden>
-    <dt>Show:</dt>
-    <dd><select id="ds-min">
-      <option value="possible">everything</option>
-      <option value="likely">likely and stronger</option>
-      <option value="explicit">explicit and observed only</option>
-    </select></dd>
-    <dt>Container:</dt>
-    <dd><select id="ds-target"><option value="">all</option></select>
-      <input type="button" id="ds-download" value="Download JSON"></dd>
-  </dl>
+      <span class="ds-hint">checks every <?= $dsInterval ?> s; longer catches apps that connect now and then</span>
+    </div>
+    <div class="ds-row ds-status-row">
+      <span class="ds-label"></span>
+      <span id="ds-status" class="ds-status"></span>
+    </div>
+  </div>
+  <div id="ds-filters" class="ds-settings" hidden>
+    <div class="ds-row">
+      <label class="ds-label" for="ds-min">Show:</label>
+      <select id="ds-min">
+        <option value="possible">everything</option>
+        <option value="likely">likely and stronger</option>
+        <option value="explicit">explicit and observed only</option>
+      </select>
+    </div>
+    <div class="ds-row">
+      <label class="ds-label" for="ds-target">Container:</label>
+      <select id="ds-target"><option value="">all</option></select>
+      <input type="button" id="ds-download" value="Download JSON">
+    </div>
+  </div>
   <div id="ds-result">
     <div class="ds-intro">
       <p>Finds which containers depend on which, so you know what breaks before you stop or change one.

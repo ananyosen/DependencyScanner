@@ -3,11 +3,15 @@
 .ds [hidden] { display: none !important; }
 .ds-status { opacity: .85; }
 .ds-hint { opacity: .65; }
-/* One row per setting: the theme makes inputs, selects and buttons full-width blocks, which stacks them. */
-.ds dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.ds dd > input, .ds dd > select, .ds dd > span > input { width: auto; min-width: 0; max-width: 100%; margin: 0; flex: none; }
-.ds dd > select { min-width: 14em; }
-.ds dt.ds-status-row:has(+ dd #ds-status:empty), .ds dd.ds-status-row:has(#ds-status:empty) { display: none; }   /* no gap before a scan */
+/* One flex row per setting: label, control, hint. The theme makes inputs, selects and buttons full-width
+   blocks, so give them back their natural width. */
+.ds-settings { margin: 0 0 8px; }
+.ds-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 10px; text-align: left; }
+.ds .ds-label { flex: 0 0 15em; font-weight: 600; text-align: right; }
+.ds .ds-row input, .ds .ds-row select { display: inline-block; width: auto; min-width: 0; max-width: 100%; margin: 0; flex: none; float: none; }
+.ds .ds-row select { min-width: 14em; }
+.ds-row-part { display: inline-flex; align-items: center; gap: 6px; }
+.ds-status-row:has(#ds-status:empty) { display: none; }   /* no gap before a scan */
 .ds-error, .ds-warn { color: #e5484d; }
 .ds-muted { opacity: .65; font-weight: normal; }
 .ds-intro { max-width: 60em; margin-top: 12px; }
@@ -36,4 +40,4 @@
 .ds-summary { margin-top: 18px; opacity: .85; }
 .ds-summary p { margin: 2px 0; }
 .ds-footer { margin-top: 18px; font-size: .85em; opacity: .55; }
-.ds dd input.ds-custom { width: 6em; margin: 0 6px 0 0; }
+.ds .ds-row input.ds-custom { width: 6em; }
