@@ -1,8 +1,13 @@
 /* dependency-scanner page. Colors are translucent or inherited so it reads on light and dark Unraid themes. */
 .ds { margin: 0 0 20px; }
 .ds [hidden] { display: none !important; }
-.ds-status { margin-left: 10px; opacity: .85; }
-.ds-hint { margin-left: 6px; opacity: .65; }
+.ds-status { opacity: .85; }
+.ds-hint { opacity: .65; }
+/* One row per setting: the theme makes inputs, selects and buttons full-width blocks, which stacks them. */
+.ds dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ds dd > input, .ds dd > select, .ds dd > span > input { width: auto; min-width: 0; max-width: 100%; margin: 0; flex: none; }
+.ds dd > select { min-width: 14em; }
+.ds dt.ds-status-row:has(+ dd #ds-status:empty), .ds dd.ds-status-row:has(#ds-status:empty) { display: none; }   /* no gap before a scan */
 .ds-error, .ds-warn { color: #e5484d; }
 .ds-muted { opacity: .65; font-weight: normal; }
 .ds-intro { max-width: 60em; margin-top: 12px; }
@@ -31,4 +36,4 @@
 .ds-summary { margin-top: 18px; opacity: .85; }
 .ds-summary p { margin: 2px 0; }
 .ds-footer { margin-top: 18px; font-size: .85em; opacity: .55; }
-.ds input.ds-custom { width: 6em; min-width: 0; margin-left: 6px; }
+.ds dd input.ds-custom { width: 6em; margin: 0 6px 0 0; }

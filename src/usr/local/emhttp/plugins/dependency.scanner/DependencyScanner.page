@@ -14,7 +14,7 @@ $dsV = rawurlencode($dsVersion);
 ?>
 <link rel="stylesheet" href="/plugins/dependency.scanner/dependency-scanner.css?v=<?= $dsV ?>">
 <div id="ds-root" class="ds">
-  <!-- Unraid's native settings layout (label column + control column), so the theme sizes the controls. -->
+  <!-- Unraid's native settings layout (label column + control column); each control column is one row (see .ds dd in the CSS). -->
   <dl>
     <dt>Scan appdata config files:</dt>
     <dd><input type="checkbox" id="ds-deep">
@@ -26,10 +26,10 @@ $dsV = rawurlencode($dsVersion);
       <option value="custom">custom&hellip;</option>
     </select>
       <span id="ds-custom-box" hidden><input type="number" id="ds-custom" class="ds-custom" min="0" max="<?= $dsMax ?>" step="1" value="600"> seconds (up to <?= $dsMax ?>)</span>
+      <input type="button" id="ds-scan" value="Scan"><input type="button" id="ds-stop" value="Stop" hidden>
       <span class="ds-hint">checks every <?= $dsInterval ?> s; longer catches apps that connect now and then</span></dd>
-    <dt>&nbsp;</dt>
-    <dd><input type="button" id="ds-scan" value="Scan"><input type="button" id="ds-stop" value="Stop" hidden>
-      <span id="ds-status" class="ds-status"></span></dd>
+    <dt class="ds-status-row">&nbsp;</dt>
+    <dd class="ds-status-row"><span id="ds-status" class="ds-status"></span></dd>
   </dl>
   <dl id="ds-filters" hidden>
     <dt>Show:</dt>
@@ -39,9 +39,8 @@ $dsV = rawurlencode($dsVersion);
       <option value="explicit">explicit and observed only</option>
     </select></dd>
     <dt>Container:</dt>
-    <dd><select id="ds-target"><option value="">all</option></select></dd>
-    <dt>&nbsp;</dt>
-    <dd><input type="button" id="ds-download" value="Download JSON"></dd>
+    <dd><select id="ds-target"><option value="">all</option></select>
+      <input type="button" id="ds-download" value="Download JSON"></dd>
   </dl>
   <div id="ds-result">
     <div class="ds-intro">
