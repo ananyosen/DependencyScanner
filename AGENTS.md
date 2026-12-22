@@ -6,8 +6,8 @@ so besides what Docker records it matches container names and IPs in env vars, c
 healthchecks, labels and appdata config files. It also reads open connections and Unix sockets from
 `/proc`.
 
-- Plugin name `dependency.scanner`, terminal command `dependency-scanner`, repo
-  `ananyosen/DependencyScanner`.
+- Plugin name `dependency.scanner`, repo `ananyosen/DependencyScanner`. There is no terminal command:
+  the web page is the only interface.
 - Install URL (also the `pluginURL` that update checks read): `https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg`
   (Unraid 6.12+).
 - Web page: **Settings > User Utilities > Dependency Scanner**. Deliberately not a Docker tab: it is an
@@ -19,41 +19,44 @@ healthchecks, labels and appdata config files. It also reads open connections an
 dependency.scanner.plg         Unraid plugin file, a template: build.sh fills in version, SHA-256, changelog
 build.sh                       builds dist/dependency.scanner-VERSION-noarch-1.txz, updates the .plg
 src/                           package contents, installed under / on the server
-  usr/local/bin/dependency-scanner     wrapper for the CLI
   usr/local/emhttp/plugins/dependency.scanner/
-    dependency-scanner.php     the CLI: all detection logic (single file, PHP 8, no dependencies)
     DependencyScanner.page     the web page (Settings > User Utilities)
-    include/scan.php           POST endpoint: runs the CLI with --json
     dependency-scanner.js/.css page rendering and styles
+    include/scan.php           POST endpoint: runs scanner.php in a child process, streams its JSON back
+    include/scanner.php        all detection logic: one file, PHP 8.2, no dependencies, JSON out
+    include/config.json        version (stamped by build.sh), live-check interval, duration limit;
+                               read by the page, scan.php and scanner.php
 test/                          fixtures, run_tests.php, check_plg.php, check_build.sh
 .github/workflows/             ci.yml (every push), release.yml (manual); .gitea/workflows mirrors them
 ```
 
 ## Rules
 
-1. **Read-only.** The CLI never writes, deletes or chmods anything, never changes containers and never
+1. **Read-only.** The scanner never writes, deletes or chmods anything, never changes containers and never
    opens network connections. It runs exactly three commands: `docker ps -aq --no-trunc`,
    `docker inspect <ids>` (escaped) and `ip -4 -o addr show`. Prefer reading `/proc` or files over
    adding commands. `run_tests.php` enforces this by scanning the PHP tokens.
-2. **Single-file CLI, PHP 8.2+, no dependencies.** The web page only runs the CLI and renders its JSON.
-   If you change the `--json` shape, update `dependency-scanner.js` to match.
-3. **Mask secrets** in everything displayed. `--show-secrets` is the only way to turn it off, and the
-   web page never offers it.
+2. **Single-file scanner, PHP 8.2+, no dependencies.** It is not a user command: it takes only the
+   options `scan.php` and the tests pass, refuses anything else, and does nothing when requested by
+   URL. The page only renders its JSON; if you change the JSON shape, update `dependency-scanner.js`.
+   Confidence levels and their order live in `CONFIDENCE` and reach the page as `confidence_levels`.
+3. **Mask secrets** in everything the scanner outputs. There is no way to turn it off.
 4. **Avoid false positives.** Bare-word matches stay at the `possible` level; add a note rather than
    guess.
-5. **Mind array disks.** `--deep` keeps its caps (512 KB per file, depth 6, 3000 files per container).
+5. **Mind array disks.** The config-file scan (`--deep`) keeps its caps (512 KB per file, depth 6, 3000 files per container).
    Known: every scan lists the top level of each shared folder for sockets, which can spin up array
    disks (documented in the README).
-6. **Web code:** `scan.php` accepts POST only (so Unraid checks the CSRF token) and runs the CLI
-   through a `proc_open` argument array, with no shell. While it runs, `scan.php` sends a space every
+6. **Web code:** `scan.php` accepts POST only (so Unraid checks the CSRF token) and runs the scanner
+   through a `proc_open` argument array, with no shell; a separate process is what lets Stop end it. While it runs, `scan.php` sends a space every
    2 s, which keeps nginx from timing out and detects a closed browser: **Stop** aborts the request, and
-   `scan.php` then terminates the CLI. So errors after the first space come back as `{"error": ...}`
+   `scan.php` then terminates the scanner. So errors after the first space come back as `{"error": ...}`
    with status 200. The JS escapes every value it shows, because they come from container images.
    Nothing runs on page load, and the page writes nothing on the server.
 7. **Packaging:** never hand-edit `version`/`sha256` in the `.plg`. Versions are `YYYY.MM.DD[a-z]`,
    compared as plain strings by Unraid. The package must stay reproducible.
-8. **Every new detector or fix gets a fixture case.** `--input` (saved inspect JSON) and `--proc-root`
-   (fake `/proc`) must keep working.
+8. **Every new detector or fix gets a fixture case.** The scanner's test options must keep working:
+   `--input` (saved inspect JSON), `--proc-root` (fake `/proc`), `--server-ip`, `--server-name` and
+   `--interval`. Derive expected counts from the fixtures, don't hand-count them.
 
 ## Test and release
 
@@ -65,7 +68,7 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
   nothing is committed back to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
 - The tool has not yet been run on a real Unraid server. Still to check there: detection on real
   containers, the icon, the plugin-list README, the `launch` link, styling in each
-  theme, whether the 2 s spaces keep long scans alive behind nginx, and whether Stop kills the CLI.
+  theme, whether the 2 s spaces keep long scans alive behind nginx, and whether Stop kills the scanner.
 
 ## Known blind spots
 

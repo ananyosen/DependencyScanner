@@ -5,8 +5,11 @@ Tag="sitemap"
 Markdown="false"
 ---
 <?php
-// Nothing runs until the user clicks Scan.
-$dsVersion = preg_match("/^const VERSION = '([^']+)'/m", (string) @file_get_contents('/usr/local/emhttp/plugins/dependency.scanner/dependency-scanner.php'), $dsM) ? $dsM[1] : 'dev';
+// Nothing runs until the user clicks Scan. config.json is shared with the scanner (build.sh stamps the version).
+$dsConfig = json_decode((string) file_get_contents('/usr/local/emhttp/plugins/dependency.scanner/include/config.json'), true) ?: [];
+$dsVersion = (string) ($dsConfig['version'] ?? 'dev');
+$dsInterval = (int) ($dsConfig['live_interval'] ?? 2);
+$dsMax = (int) ($dsConfig['max_duration'] ?? 3600);
 $dsV = rawurlencode($dsVersion);
 ?>
 <link rel="stylesheet" href="/plugins/dependency.scanner/dependency-scanner.css?v=<?= $dsV ?>">
@@ -22,8 +25,8 @@ $dsV = rawurlencode($dsVersion);
       <option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option>
       <option value="custom">custom&hellip;</option>
     </select>
-      <span id="ds-custom-box" hidden><input type="number" id="ds-custom" class="ds-custom" min="0" max="3600" step="1" value="600"> seconds (up to 3600)</span>
-      <span class="ds-hint">checks every 2 s; longer catches apps that connect now and then</span></dd>
+      <span id="ds-custom-box" hidden><input type="number" id="ds-custom" class="ds-custom" min="0" max="<?= $dsMax ?>" step="1" value="600"> seconds (up to <?= $dsMax ?>)</span>
+      <span class="ds-hint">checks every <?= $dsInterval ?> s; longer catches apps that connect now and then</span></dd>
     <dt>&nbsp;</dt>
     <dd><input type="button" id="ds-scan" value="Scan"><input type="button" id="ds-stop" value="Stop" hidden>
       <span id="ds-status" class="ds-status"></span></dd>
@@ -31,9 +34,9 @@ $dsV = rawurlencode($dsVersion);
   <dl id="ds-filters" hidden>
     <dt>Show:</dt>
     <dd><select id="ds-min">
-      <option value="1">everything</option>
-      <option value="2">likely and stronger</option>
-      <option value="3">explicit and observed only</option>
+      <option value="possible">everything</option>
+      <option value="likely">likely and stronger</option>
+      <option value="explicit">explicit and observed only</option>
     </select></dd>
     <dt>Container:</dt>
     <dd><select id="ds-target"><option value="">all</option></select></dd>
@@ -48,11 +51,11 @@ $dsV = rawurlencode($dsVersion);
       <ul>
         <li><span class="ds-badge ds-explicit">explicit</span> recorded by Docker: shared network (<code>container:X</code>), links, <code>--volumes-from</code>, Compose <code>depends_on</code>, a <code>docker.sock</code> mount.</li>
         <li><span class="ds-badge ds-observed">observed</span> an open connection seen during the live check.</li>
-        <li><span class="ds-badge ds-high">likely</span> a container's name or IP used as a host (e.g. <code>DB_HOSTNAME=immich_postgres</code>), the server's address plus a published port, a reachable Unix socket.</li>
+        <li><span class="ds-badge ds-likely">likely</span> a container's name or IP used as a host (e.g. <code>DB_HOSTNAME=immich_postgres</code>), the server's address plus a published port, a reachable Unix socket.</li>
         <li><span class="ds-badge ds-possible">possible</span> a bare word that happens to equal a container name (e.g. <code>CACHE_TYPE=redis</code>). Often not a real dependency.</li>
       </ul>
     </div>
   </div>
-  <div class="ds-footer">Dependency Scanner <?= htmlspecialchars($dsVersion) ?> &middot; also available as the <code>dependency-scanner</code> command</div>
+  <div class="ds-footer">Dependency Scanner <?= htmlspecialchars($dsVersion) ?></div>
 </div>
 <script src="/plugins/dependency.scanner/dependency-scanner.js?v=<?= $dsV ?>"></script>

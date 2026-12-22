@@ -26,7 +26,7 @@
   font-size: .85em; font-weight: 600; line-height: 1.6; vertical-align: baseline; }
 .ds-explicit { background: rgba(46, 160, 67, .22); color: #3fb950; }
 .ds-observed { background: rgba(46, 160, 67, .22); color: #3fb950; outline: 1px dashed rgba(63, 185, 80, .6); }
-.ds-high { background: rgba(56, 139, 253, .2); color: #4c8ff5; }
+.ds-likely { background: rgba(56, 139, 253, .2); color: #4c8ff5; }
 .ds-possible { background: rgba(128, 128, 128, .22); color: inherit; opacity: .85; }
 .ds-summary { margin-top: 18px; opacity: .85; }
 .ds-summary p { margin: 2px 0; }

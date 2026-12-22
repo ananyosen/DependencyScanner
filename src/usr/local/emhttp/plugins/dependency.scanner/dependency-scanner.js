@@ -5,8 +5,6 @@
   if (!root || root.dataset.ready) return;
   root.dataset.ready = '1';
 
-  var RANK = { explicit: 3, observed: 3, high: 2, possible: 1 };
-  var LABEL = { explicit: 'explicit', observed: 'observed', high: 'likely', possible: 'possible' };
   var STORE = 'dependency-scanner.options', SHOWN = 4;
   var el = function (id) { return document.getElementById(id); };
   var data = null, request = null, timer = null;
@@ -25,20 +23,20 @@
     el('ds-deep').checked = !!o.deep;
     if (o.duration && el('ds-duration').querySelector('option[value="' + o.duration + '"]')) el('ds-duration').value = o.duration;
     if (o.custom >= 0) el('ds-custom').value = String(o.custom);
-    if (o.min) el('ds-min').value = String(o.min);
+    if (o.min && el('ds-min').querySelector('option[value="' + o.min + '"]')) el('ds-min').value = o.min;
     toggleCustom();
   }
   function saveOptions() {
     try {
       localStorage.setItem(STORE, JSON.stringify({ deep: el('ds-deep').checked, duration: el('ds-duration').value,
-        custom: +el('ds-custom').value, min: +el('ds-min').value }));
+        custom: +el('ds-custom').value, min: el('ds-min').value }));
     } catch (e) {}
   }
   function toggleCustom() { el('ds-custom-box').hidden = el('ds-duration').value !== 'custom'; }
-  // Seconds of live checking, or -1 if the custom value is not a whole number from 0 to 3600.
+  // Seconds of live checking, or -1 if the custom value is not a whole number from 0 to the limit.
   function duration() {
     var v = el('ds-duration').value === 'custom' ? el('ds-custom').value.trim() : el('ds-duration').value;
-    return /^\d+$/.test(v) && +v <= 3600 ? +v : -1;
+    return /^\d+$/.test(v) && +v <= +el('ds-custom').max ? +v : -1;
   }
   function clock(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function setStatus(html, isError) {
@@ -55,7 +53,7 @@
 
   function scan() {
     var secs = duration(), deep = el('ds-deep').checked, start = Date.now();
-    if (secs < 0) { setStatus('Enter a custom duration from 0 to 3600 seconds.', true); return; }
+    if (secs < 0) { setStatus('Enter a custom duration from 0 to ' + esc(el('ds-custom').max) + ' seconds.', true); return; }
     saveOptions();
     running(true);
     var tick = function () {
@@ -110,7 +108,7 @@
     return name.indexOf('[host]') === 0 ? '<span class="ds-host">' + esc(name) + '</span>'
       : '<a href="#" class="ds-name" data-name="' + esc(name) + '">' + esc(name) + '</a>';
   }
-  function badge(conf) { return '<span class="ds-badge ds-' + esc(conf) + '">' + esc(LABEL[conf] || conf) + '</span>'; }
+  function badge(conf) { return '<span class="ds-badge ds-' + esc(conf) + '">' + esc(conf) + '</span>'; }
   function evidenceItem(ev) {
     return '<li>' + badge(ev.confidence) + ' <span class="ds-ev">' + esc(ev.text) + '</span>' +
       (ev.note ? '<div class="ds-note"><i class="fa fa-exclamation-triangle"></i> ' + esc(ev.note) + '</div>' : '') + '</li>';
@@ -125,7 +123,9 @@
             rest.map(evidenceItem).join('') + '</ul></details>' : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
-  function byStrength(a, b) { return (RANK[b.confidence] - RANK[a.confidence]) || (a.from + a.to < b.from + b.to ? -1 : 1); }
+  // How strong a confidence level is; the scan lists the levels and their order.
+  function rank(level) { return data.confidence_levels[level] || 0; }
+  function byStrength(a, b) { return (rank(b.confidence) - rank(a.confidence)) || (a.from + a.to < b.from + b.to ? -1 : 1); }
 
   function sharedHtml(list) {
     if (!list.length) return '';
@@ -150,7 +150,7 @@
     parts.push(ds
       ? 'Config scan: ' + plural(ds.files, 'file', 'files') + ' read' +
         (ds.skipped_large ? ', ' + ds.skipped_large + ' large files skipped' : '') +
-        (ds.capped && ds.capped.length ? ', stopped early (3000 files) for ' + esc(ds.capped.join(', ')) : '') +
+        (ds.capped && ds.capped.length ? ', stopped early (' + esc(ds.max_files) + ' files) for ' + esc(ds.capped.join(', ')) : '') +
         (ds.unreadable && ds.unreadable.length ? ', could not open ' + esc(ds.unreadable.join(', ')) : '') + '.'
       : 'Appdata config files were not scanned. Tick "Scan appdata config files" to find database hosts set inside apps.');
     return '<div class="ds-summary"><p>' + parts.join('</p><p>') + '</p></div>';
@@ -159,8 +159,8 @@
   function render() {
     if (!data) return;
     saveOptions();
-    var min = +el('ds-min').value || 1, target = el('ds-target').value, html = '';
-    var edges = data.edges.filter(function (e) { return RANK[e.confidence] >= min; });
+    var min = rank(el('ds-min').value), target = el('ds-target').value, html = '';
+    var edges = data.edges.filter(function (e) { return rank(e.confidence) >= min; });
     var none = '<p class="ds-muted">Nothing found.</p>';
     if (target) {
       var usedBy = edges.filter(function (e) { return e.to === target; }).sort(byStrength);
@@ -173,7 +173,7 @@
       edges.forEach(function (e) { (groups[e.to] = groups[e.to] || []).push(e); involved[e.from] = involved[e.to] = true; });
       var keys = Object.keys(groups).sort(function (a, b) { return (groups[b].length - groups[a].length) || byName(a, b); });
       html += '<p class="ds-count">' + plural(data.containers.length, 'container', 'containers') + ', ' +
-        plural(edges.length, 'dependency', 'dependencies') + ' found' + (min > 1 ? ' (weaker matches hidden)' : '') + '.</p>';
+        plural(edges.length, 'dependency', 'dependencies') + ' found' + (edges.length < data.edges.length ? ' (weaker matches hidden)' : '') + '.</p>';
       keys.forEach(function (to) {
         html += '<h3 class="ds-h">' + nameLink(to) + stateOf(to) + ' <span class="ds-muted">&larr; used by ' + groups[to].length + '</span></h3>' +
           edgeTable(groups[to].sort(byStrength), 'from');

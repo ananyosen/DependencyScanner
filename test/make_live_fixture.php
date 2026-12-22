@@ -73,6 +73,11 @@ $ns[5001]['tcp6'][] = row('172.17.0.10', 43000, '192.168.1.10', 1883, '01', 8500
 proc(6000, 1, 'cron', $H, [7200]);
 $ns[$H]['tcp'][] = row('192.168.1.10', 44000, '172.20.0.2', 5432, '01', 7200);
 
+// (i) a child of cache's main process, without a cgroup of its own, whose name contains ") ": its stat line
+//     reads "2600 (x) S 1) S 2500 ...", so the parent PID (2500) only comes out right when cut at the last ")".
+proc(2600, 2500, 'x) S 1', 2501, [8250]);
+$ns[2501]['tcp'][] = row('172.20.0.3', 46000, '172.20.0.2', 5432, '01', 8250);      // cache's child -> db
+
 // (f) postgres listens on a Unix socket in a folder that app also mounts (different path alias).
 $ns[2001]['unix'][] = "0000000000000000: 00000002 00000000 00010000 0001 01 9000 /var/run/postgresql/.s.PGSQL.5432";
 $ns[2001]['unix'][] = "0000000000000000: 00000002 00000000 00000000 0001 03 9001 /var/run/postgresql/client";  // not listening

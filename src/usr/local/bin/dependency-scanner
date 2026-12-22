@@ -1,3 +1,0 @@
-#!/bin/sh
-# dependency-scanner command, installed by the Dependency Scanner Unraid plugin.
-exec /usr/bin/php /usr/local/emhttp/plugins/dependency.scanner/dependency-scanner.php "$@"

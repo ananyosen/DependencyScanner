@@ -15,18 +15,17 @@ die() { echo "build.sh: $*" >&2; exit 1; }
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PLG="$ROOT/$NAME.plg"
 PKG="$NAME-$VERSION-noarch-1"
-CLI="usr/local/emhttp/plugins/$NAME/dependency-scanner.php"
+CONFIG="usr/local/emhttp/plugins/$NAME/include/config.json"
 if [[ -n $NOTES ]] && grep -q "^###$VERSION\$" "$PLG"; then die "$NAME.plg already has a changelog entry for $VERSION"; fi
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cp -R "$ROOT/src/." "$STAGE/"
-sed -i "s/^const VERSION = 'dev';/const VERSION = '$VERSION';/" "$STAGE/$CLI"
-grep -q "^const VERSION = '$VERSION';" "$STAGE/$CLI" || die "could not stamp the version into $CLI"
+sed -i "s/\"version\": \"dev\"/\"version\": \"$VERSION\"/" "$STAGE/$CONFIG"
+grep -q "\"version\": \"$VERSION\"" "$STAGE/$CONFIG" || die "could not stamp the version into $CONFIG"
 if grep -rlI $'\r' "$STAGE" >/dev/null; then die "CRLF line endings in src/ (check .gitattributes)"; fi
 find "$STAGE" -type d -exec chmod 0755 {} +
 find "$STAGE" -type f -exec chmod 0644 {} +
-chmod 0755 "$STAGE/usr/local/bin/dependency-scanner" "$STAGE/$CLI"
 
 # Fixed mtime, sorted, root-owned, no "./" entry (installing must not touch the permissions of /).
 EPOCH="$(date -u -d "${VERSION:0:4}-${VERSION:5:2}-${VERSION:8:2}" +%s)"

@@ -38,8 +38,7 @@ exit 0
 <INLINE>
 echo ""
 echo "Dependency Scanner &version; is installed."
-echo "Open Settings > User Utilities > Dependency Scanner,"
-echo "or run 'dependency-scanner --help' in a terminal."
+echo "Open Settings > User Utilities > Dependency Scanner."
 echo ""
 </INLINE>
 </FILE>

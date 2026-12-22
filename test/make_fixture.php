@@ -105,8 +105,15 @@ $all = [
 ];
 file_put_contents("$root/inspect.json", json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-@mkdir("$appdata/nextcloud/www/nextcloud/config", 0777, true);
-file_put_contents("$appdata/nextcloud/www/nextcloud/config/config.php", <<<'PHP'
+// Config files in appdata. $read: whether --deep should read it (false: in a folder it skips).
+$read = 0;
+function conf(string $path, string $text, bool $shouldRead = true): void {
+    global $appdata, $read;
+    @mkdir(dirname("$appdata/$path"), 0777, true);
+    file_put_contents("$appdata/$path", $text);
+    if ($shouldRead) $read++;
+}
+conf('nextcloud/www/nextcloud/config/config.php', <<<'PHP'
 <?php
 $CONFIG = array (
   'dbtype' => 'mysql',
@@ -121,16 +128,14 @@ $CONFIG = array (
 );
 PHP);
 // XML forms: an element and a key/value attribute pair.
-file_put_contents("$appdata/nextcloud/www/nextcloud/config/cache.config",
+conf('nextcloud/www/nextcloud/config/cache.config',
     "<Redis><Host>redis</Host><Password>xmlpw12</Password></Redis>\n<add key=\"RedisPassword\" value=\"attr pw13\" host=\"redis\"/>\n");
-@mkdir("$appdata/nextcloud/log", 0777, true);
-file_put_contents("$appdata/nextcloud/log/nextcloud.log", "connect to postgres failed\n");   // skipped dir
-@mkdir("$appdata/sonarr", 0777, true);
-file_put_contents("$appdata/sonarr/config.xml", "<Config>\n  <Port>8989</Port>\n  <PostgresHost></PostgresHost>\n</Config>\n");
-@mkdir("$appdata/sonarr/Backups", 0777, true);
-file_put_contents("$appdata/sonarr/Backups/old.xml", "<Host>immich_postgres</Host>\n");                // skipped dir
-@mkdir("$appdata/mariadb", 0777, true);
-file_put_contents("$appdata/mariadb/custom.cnf", "[mysqld]\nbind-address=0.0.0.0\n");
+conf('nextcloud/log/nextcloud.log', "connect to postgres failed\n", false);
+conf('sonarr/config.xml', "<Config>\n  <Port>8989</Port>\n  <PostgresHost></PostgresHost>\n</Config>\n");
+conf('sonarr/Backups/old.xml', "<Host>immich_postgres</Host>\n", false);
+conf('mariadb/custom.cnf', "[mysqld]\nbind-address=0.0.0.0\n");
 @mkdir("$appdata/locked", 0777, true);
 chmod("$appdata/locked", 0);
+
+file_put_contents("$root/expected.json", json_encode(['containers' => count($all), 'config_files_read' => $read]));
 echo "fixture written\n";

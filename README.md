@@ -40,23 +40,18 @@ Requires Unraid 6.12 or newer.
 
 ## Use
 
-- **Web page:** **Settings > User Utilities > Dependency Scanner**.
-  Click **Scan**, then filter by container or confidence. Click a container name to see what it
-  uses and what uses it.
-- **Terminal:** `dependency-scanner --help`. Some examples:
+Open **Settings > User Utilities > Dependency Scanner** and click **Scan**. Then filter by container
+or confidence, or click a container name to see what it uses and what uses it. **Download JSON** saves
+the full result.
 
-  ```bash
-  dependency-scanner --target immich_postgres                        # what uses it, and what it uses
-  dependency-scanner --deep --duration 120 --target immich_postgres  # thorough: config files + 2 min of live checks
-  dependency-scanner --min high                                      # hide "possible" matches
-  dependency-scanner --json                                          # machine-readable
-  ```
+For a thorough check before changing a container, tick **Scan appdata config files** and watch live
+connections for a few minutes: apps that connect only now and then show up only while connected.
+**Stop** ends a scan early.
 
 **Array disks.** Every scan, even the default one, lists the top level of each folder that two or more
 containers mount (for example a `/mnt/user/data/media` share used by Plex and Sonarr), looking for
-Unix sockets. If that folder is on the array, this can spin up its disks. Scanning appdata config files
-("Scan appdata config files", `--deep`) reads many more files and can wake array disks too, if
-your appdata lives on the array.
+Unix sockets. If that folder is on the array, this can spin up its disks. **Scan appdata config files**
+reads many more files and can wake array disks too, if your appdata lives on the array.
 
 ## Limitations
 
@@ -82,8 +77,8 @@ notes.
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for the layout, the rules (read-only, single-file CLI, secrets
-masked), the tests and the release process. In short:
+See [AGENTS.md](AGENTS.md) for the layout, the rules (read-only, single-file scanner,
+secrets masked), the tests and the release process. In short:
 
 - `php test/run_tests.php` runs the fixture tests and the read-only audit.
 - `bash test/check_build.sh` checks the package build.

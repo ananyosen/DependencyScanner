@@ -20,21 +20,22 @@ LIST="$(tar --numeric-owner -tvJf "$PKG")"
 echo "$LIST"
 if awk '$2 != "0/0"' <<<"$LIST" | grep -q .; then fail "entries not owned by 0/0"; fi
 if grep -qE ' \./?$' <<<"$LIST"; then fail "the archive has a ./ entry (would change the permissions of /)"; fi
-for f in install/slack-desc usr/local/bin/dependency-scanner \
-         usr/local/emhttp/plugins/dependency.scanner/{dependency-scanner.php,dependency-scanner.js,dependency-scanner.css,README.md,DependencyScanner.page,include/scan.php}; do
+for f in install/slack-desc \
+         usr/local/emhttp/plugins/dependency.scanner/{dependency-scanner.js,dependency-scanner.css,README.md,DependencyScanner.page,include/scan.php,include/scanner.php,include/config.json}; do
   grep -qE " $f\$" <<<"$LIST" || fail "missing $f"
 done
-for f in usr/local/bin/dependency-scanner usr/local/emhttp/plugins/dependency.scanner/dependency-scanner.php; do
-  grep -qE "^-rwxr-xr-x .* $f\$" <<<"$LIST" || fail "$f is not 0755"
-done
-if grep -E '^-' <<<"$LIST" | grep -vE '^-(rw-r--r--|rwxr-xr-x) ' | grep -q .; then fail "files with modes other than 0644/0755"; fi
+if grep -q ' usr/local/bin' <<<"$LIST"; then fail "the package installs a command in usr/local/bin"; fi
+if grep -E '^-' <<<"$LIST" | grep -vE '^-rw-r--r-- ' | grep -q .; then fail "files with modes other than 0644"; fi
 if grep -E '^d' <<<"$LIST" | grep -vE '^drwxr-xr-x ' | grep -q .; then fail "folders with modes other than 0755"; fi
 
-# The packaged CLI carries the version and still runs.
+# The packaged scanner carries the version and still runs.
 mkdir "$TMP/x"
 tar -xJf "$PKG" -C "$TMP/x"
-[[ "$(php "$TMP/x/usr/local/emhttp/plugins/dependency.scanner/dependency-scanner.php" --version)" == "dependency-scanner $V" ]] || fail "packaged CLI does not report version $V"
-head -1 "$TMP/x/usr/local/bin/dependency-scanner" | grep -qx '#!/bin/sh' || fail "the dependency-scanner wrapper has a broken shebang"
+echo '[{"Id": "0123456789ab", "Name": "/one"}]' > "$TMP/inspect.json"
+php "$TMP/x/usr/local/emhttp/plugins/dependency.scanner/include/scanner.php" --input "$TMP/inspect.json" > "$TMP/out.json" \
+  || fail "the packaged scanner fails"
+[[ "$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["tool_version"] ?? "";' "$TMP/out.json")" == "$V" ]] \
+  || fail "the packaged scanner does not report version $V"
 
 # A changelog entry with characters that need escaping in XML.
 printf 'First line & <test>\n- second line\n--flag kept\n\n' > "$TMP/notes"
