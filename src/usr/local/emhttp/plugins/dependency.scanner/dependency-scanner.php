@@ -32,7 +32,10 @@ const VERSION = 'dev';   // stamped by build.sh
 const RANK = ['explicit' => 3, 'observed' => 3, 'high' => 2, 'possible' => 1];
 // Env keys / config lines that usually hold a host, so a match there is strong evidence.
 const HOSTISH = '/(HOST|SERVER|ADDR|URL|URI|DSN|ENDPOINT|CONNECT|UPSTREAM|BROKER|BACKEND|REMOTE|NODES?\b|PEERS?\b)/i';
-const SECRETISH = '/(PASS|PWD|SECRET|TOKEN|API_?KEY|PRIVATE|CREDENTIAL|AUTH|SALT|COOKIE|SESSION_KEY|ENCRYPTION)/i';
+const SECRETISH = '/(PASS|PWD|SECRET|TOKEN|API[_-]?KEY|PRIVATE|CREDENTIAL|AUTH|SALT|COOKIE|SESSION_KEY|ENCRYPTION)/i';
+const SECRET_WORDS = 'pass(?:word|wd|phrase)?(?![a-z])|pwd|secret|token|api[_-]?key|salt|private_?key|auth_?key|nonce_?key|logged_in_key|credential';
+// A flag whose next command-line argument is the secret, e.g. redis-server --requirepass PW.
+const SECRET_FLAG = '/^(?:-a|-u|--user|--auth|--[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)$/i';
 // Labels that never describe dependencies (Unraid UI metadata, image metadata).
 const LABEL_SKIP = '/^(net\.unraid\.docker\.|org\.opencontainers\.|org\.label-schema\.|maintainer$|build_version$|com\.docker\.compose\.(config-hash|container-number|oneoff|version|image|project\.config_files|project\.working_dir|replace))/';
 const DEEP_EXT = '/\.(conf|cfg|ini|env|ya?ml|json|xml|toml|properties|php|js|config|cnf)$/i';
@@ -82,10 +85,8 @@ if (!is_array($inspect)) fail("could not parse docker inspect output");
 $serverIPs = (array) ($opt['server-ip'] ?? []);
 $serverNames = array_map('strtolower', (array) ($opt['server-name'] ?? []));
 if (!isset($opt['input'])) {
-    foreach (preg_split('/\s+/', trim((string) shell_exec("ip -4 -o addr show 2>/dev/null | awk '{print \$4}'"))) as $cidr) {
-        $ip = explode('/', $cidr)[0];
-        if ($ip !== '' && !str_starts_with($ip, '127.')) $serverIPs[] = $ip;
-    }
+    preg_match_all('#\binet\s+(\d+\.\d+\.\d+\.\d+)[/\s]#',   // "inet 10.0.0.1/24" or "inet 10.0.0.1 peer ..." (string) shell_exec('ip -4 -o addr show 2>/dev/null'), $mm);
+    foreach ($mm[1] as $ip) if (!str_starts_with($ip, '127.')) $serverIPs[] = $ip;
     $hn = strtolower((string) gethostname());
     if ($hn !== '') { $serverNames[] = $hn; $serverNames[] = explode('.', $hn)[0]; $serverNames[] = explode('.', $hn)[0] . '.local'; }
 }
@@ -183,6 +184,8 @@ foreach ($C as $name => $c) {
 }
 $hostToContainer = [];   // published host port => container names
 foreach ($C as $name => $c) foreach ($c['published'] as $hp => $_) $hostToContainer[$hp][] = (string) $name;
+// A stopped container keeps its port bindings, but only a running one can be the end of a live connection.
+$hostToRunning = array_map(fn($names) => array_values(array_filter($names, fn($n) => $C[$n]['running'])), $hostToContainer);
 
 // ---------- find dependencies ----------
 $edges = [];   // "from|to" => edge
@@ -210,7 +213,7 @@ function hostCandidates(string $value): array {
         } else {
             $tok = preg_replace('#^[^@/]*@#', '', $tok);           // user@host
             if (preg_match('#^([A-Za-z0-9][A-Za-z0-9._-]*):(\d{1,5})(/.*)?$#', $tok, $m)) {
-                $host = $m[1]; $port = (int) $m[2]; $url = true;
+                $host = $m[1]; $port = (int) $m[2];   // not $url: "postgres:16" is just as likely an image tag
             } elseif (preg_match('#^([A-Za-z0-9][A-Za-z0-9._-]*)(/.*)?$#', $tok, $m)) {
                 $host = $m[1];
             }
@@ -239,13 +242,19 @@ function mask(string $key, string $value, bool $show): string {
 }
 // Display only: matching always runs on the real values.
 function maskLine(string $line, bool $show): string {
-    return $show ? $line : preg_replace([
-        '#(://[^:/@\s]*:)[^@\s]+@#',                                                                  // scheme://user:PW@
-        '/((?:pass(?:word)?|pwd|secret|token|api_?key|salt|private_?key)[\w-]*[\'"]?\s*(?:=>|=|:)\s*[\'"]?)[^\'"\s;,&]+/i', // password=PW
-        '/((?:^|\s)(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=))[\'"]?[^\s\'"]+/', // curl -u U:PW, redis-cli -a PW
-        '/((?:^|\s)-p)[^\s\d\'"]\S*/',                                                                // mysql -pPW
-        '/\b((?:basic|bearer)\s+)[A-Za-z0-9+\/=._~-]{8,}/i',                                             // Authorization: Bearer TOKEN
-    ], ['$1***@', '$1***', '$1***', '$1***', '$1***'], $line);
+    if ($show) return $line;
+    $key = '(?:' . SECRET_WORDS . ')[\w.-]*';   // a secret-looking name, e.g. DB_PASSWORD, ApiKey, AUTH_SALT
+    $quoted = '([\'"])(?:(?!\2).)*\2';           // a quoted value, which may hold spaces, ; , & or @ (always group 2)
+    return preg_replace([
+        '#(://[^:/@\s]*:)\S+?@(?=[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',                          // scheme://user:PW@host (PW may hold @ / ? #)
+        '/(' . $key . '[\'"]?\s*(?:=>|=|:|,)\s*)' . $quoted . '/i',                       // password = 'PW', define('AUTH_SALT', 'PW')
+        '/(' . $key . '[\'"]?\s*(?:=>|=|:)\s*)(?![>\'"]|\*\*\*)[^\s;,&<\'"]+/i',          // password=PW (not one already masked)
+        '/(<[\w.:-]*' . $key . '>)[^<]+/i',                                                // <Password>PW</Password>, <DbPassword>
+        '/((?:key|name)\s*=\s*[\'"][\w.:-]*' . $key . '[\'"]\s+value\s*=\s*)' . $quoted . '/i', // key="Password" value="PW"
+        '/((?:^|\s)(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=))(?:' . $quoted . '|[^\s\'"]+)/', // curl -u U:PW, redis-cli -a PW
+        '/((?:^|\s)-p)(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/',                   // mysql -pPW, -p'PW' (not ports: -p6379)
+        '/\b((?:basic|bearer|token)\s+)[A-Za-z0-9+\/=._~-]{8,}/i',                         // Authorization: Bearer/Token TOKEN
+    ], ['$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***'], $line);
 }
 
 // Match one string (an env value, a config line...) from container $from.
@@ -289,7 +298,10 @@ $matchText = function (string $from, string $key, string $value, string $via, st
         }
         foreach ($names as $to) {
             $kinds = array_values(array_unique(array_column(array_filter($targets, fn($t) => $t[0] === $to), 1)));
-            $conf = ($hostish || $h['url'] || preg_match('/^IP on /', $kinds[0])) ? 'high' : 'possible';
+            // name:port counts as a host only if the target listens on that port (else it may be an image tag).
+            $listens = $h['port'] !== null && isset($C[$to]) && (in_array($h['port'], $C[$to]['exposed'], true)
+                || in_array($h['port'], $C[$to]['published'], true) || isset($C[$to]['published'][$h['port']]));
+            $conf = ($hostish || $h['url'] || $listens || preg_match('/^IP on /', $kinds[0])) ? 'high' : 'possible';
             $note = null;
             if (preg_match('/^\d+\.\d+\.\d+\.\d+$/', $h['host'])) {
                 $note = "uses a container IP ({$h['host']}); it can change when the container is recreated unless it is fixed";
@@ -309,6 +321,9 @@ foreach ($C as $from => $c) {
     if (nsOwner($from) !== $from) {
         $to = nsOwner($from);
         $addEdge($from, $to, 'explicit', 'network mode', "network mode container:$to (shares its network; stops working if $to is down)");
+    } elseif (preg_match('/^container:(.+)$/', $c['mode'], $m)) {   // the container whose network it uses is gone
+        $to = preg_match('/^[0-9a-f]{64}$/', $m[1]) ? substr($m[1], 0, 12) : $m[1];
+        $addEdge($from, $to, 'explicit', 'network mode', "network mode container:$to (that container no longer exists, so this one has no network)");
     }
     foreach ($c['links'] as $l) {
         $to = ltrim(explode(':', $l)[0], '/');
@@ -344,8 +359,12 @@ foreach ($C as $from => $c) {
         if ($v === '') continue;
         $matchText($from, $k, $v, 'env', "env $k=" . mask($k, $v, $showSecrets), (bool) preg_match(HOSTISH, $k));
     }
+    $prev = '';
     foreach ($c['cmd'] as $arg) {
-        $matchText($from, '', (string) $arg, 'command', 'command arg ' . maskLine((string) $arg, $showSecrets), (bool) preg_match(HOSTISH, (string) $arg));
+        $arg = (string) $arg;
+        $shown = !$showSecrets && preg_match(SECRET_FLAG, $prev) ? '***' : maskLine($arg, $showSecrets);   // --requirepass PW
+        $matchText($from, '', $arg, 'command', "command arg $shown", (bool) preg_match(HOSTISH, $arg));
+        $prev = $arg;
     }
     if ($c['health'] && !in_array($c['health'][0], ['NONE'], true)) {
         $test = implode(' ', array_slice($c['health'], $c['health'][0] === 'CMD-SHELL' || $c['health'][0] === 'CMD' ? 1 : 0));
@@ -427,8 +446,16 @@ if ($wantLive && !is_dir("$procRoot/1")) {
     $live['reason'] = 'needs root';
 } elseif ($wantLive) {
     $live['status'] = 'done';
+    // Checks run on a fixed schedule (start + s * interval), so slow checks don't stretch the scan,
+    // and a --duration scan stops at its deadline even if checks take longer than the interval.
+    $t0 = microtime(true);
+    $deadline = isset($opt['duration']) ? $t0 + max(0.0, (float) $opt['duration']) : INF;
     for ($s = 0; $s < $samples; $s++) {
-        if ($s > 0) usleep((int) ($interval * 1e6));
+        if ($s > 0) {
+            if (microtime(true) > $deadline) break;
+            $wait = $t0 + $s * $interval - microtime(true);
+            if ($wait > 0) usleep((int) ($wait * 1e6));
+        }
         $live['samples']++;
         // 1. Which processes belong to which container (cgroup, plus the container's process tree).
         $idToName = [];
@@ -443,8 +470,13 @@ if ($wantLive && !is_dir("$procRoot/1")) {
                 foreach ($mm[0] as $id) if (isset($idToName[$id])) { $pidOwner[(int) $pid] = $idToName[$id]; break; }
             }
         }
+        // Children of each main process too. The main PID comes from docker inspect at the start, and a
+        // container that restarts during a long scan leaves it free for an unrelated process. So when
+        // cgroups name containers (as Docker's do), only trust a main PID whose cgroup names its container.
+        $cgroupsKnown = (bool) $pidOwner;
         foreach ($C as $n => $c) {
             if (!$c['running'] || $c['pid'] <= 0) continue;
+            if ($cgroupsKnown && ($pidOwner[$c['pid']] ?? null) !== (string) $n) continue;
             $stack = [$c['pid']];
             while ($stack) {
                 $p = array_pop($stack);
@@ -481,7 +513,7 @@ if ($wantLive && !is_dir("$procRoot/1")) {
                 $loop = str_starts_with($r['rip'], '127.') || $r['rip'] === '::1';
                 if ($loop) {
                     $to = $listen[$ns][$r['rport']] ?? null;
-                    if ($to === '' && $ns === $hostNs) $to = $hostToContainer[$r['rport']][0] ?? null;
+                    if ($to === '' && $ns === $hostNs) $to = $hostToRunning[$r['rport']][0] ?? null;
                     $how = 'localhost';
                 } elseif (isset($ipNs[$r['rip']])) {
                     $to = ($listen[$ipNs[$r['rip']]][$r['rport']] ?? '') ?: $ipOwner[$r['rip']];
@@ -490,11 +522,10 @@ if ($wantLive && !is_dir("$procRoot/1")) {
                     $to = $ipOwner[$r['rip']];
                     $how = 'container IP';
                 } elseif (in_array($r['rip'], $serverIPs, true)) {
-                    $to = $hostToContainer[$r['rport']][0] ?? (($listen[$hostNs][$r['rport']] ?? '') ?: null);
+                    $to = $hostToRunning[$r['rport']][0] ?? (($listen[$hostNs][$r['rport']] ?? '') ?: null);
                     $how = 'server IP + published port';
                 }
                 if (!$to || $to === $from) continue;
-                $live['connections']++;
                 $k = "$from|$to|{$r['rip']}:{$r['rport']}|$how";
                 $liveObs[$k] = ($liveObs[$k] ?? 0) + 1;
             }
@@ -515,9 +546,10 @@ if ($wantLive && !is_dir("$procRoot/1")) {
             }
         }
     }
+    $live['connections'] = count($liveObs);   // distinct ones, however many checks saw each
     foreach ($liveObs as $k => $n) {
         [$from, $to, $addr, $how] = explode('|', $k);
-        $seen = $samples > 1 ? " (seen in $n of $samples checks)" : '';
+        $seen = $live['samples'] > 1 ? " (seen in $n of {$live['samples']} checks)" : '';
         $addEdge($from, $to, 'observed', 'live connection', "open connection to $addr via $how$seen");
     }
     $live['unix_listeners'] = count($unixSeen);
@@ -561,7 +593,9 @@ if (isset($opt['deep'])) {
                 $it->setMaxDepth(6);
                 foreach ($it as $f) {
                     if (!$f->isFile() || $f->isLink() || !preg_match(DEEP_EXT, $f->getFilename())) continue;
-                    if ($f->getSize() > 512 * 1024) { $deepStats['skipped_large']++; continue; }
+                    $size = @filesize($f->getPathname());   // false if the file was deleted since it was listed
+                    if ($size === false) continue;
+                    if ($size > 512 * 1024) { $deepStats['skipped_large']++; continue; }
                     if (++$count > 3000) { $deepStats['capped'][] = $from; break 2; }
                     $text = @file_get_contents($f->getPathname());
                     if ($text === false || str_contains(substr($text, 0, 1024), "\0")) continue;

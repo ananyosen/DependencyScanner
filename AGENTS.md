@@ -42,6 +42,8 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
 4. **Avoid false positives.** Bare-word matches stay at the `possible` level; add a note rather than
    guess.
 5. **Mind array disks.** `--deep` keeps its caps (512 KB per file, depth 6, 3000 files per container).
+   Known: every scan lists the top level of each shared folder for sockets, which can spin up array
+   disks (documented in the README).
 6. **Web code:** `scan.php` accepts POST only (so Unraid checks the CSRF token) and runs the CLI
    through a `proc_open` argument array, with no shell. While it runs, `scan.php` sends a space every
    2 s, which keeps nginx from timing out and detects a closed browser: **Stop** aborts the request, and

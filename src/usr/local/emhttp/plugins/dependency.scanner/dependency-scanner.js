@@ -152,7 +152,7 @@
         (ds.skipped_large ? ', ' + ds.skipped_large + ' large files skipped' : '') +
         (ds.capped && ds.capped.length ? ', stopped early (3000 files) for ' + esc(ds.capped.join(', ')) : '') +
         (ds.unreadable && ds.unreadable.length ? ', could not open ' + esc(ds.unreadable.join(', ')) : '') + '.'
-      : 'Appdata config files were not scanned. Tick "Also scan appdata config files" to find database hosts set inside apps.');
+      : 'Appdata config files were not scanned. Tick "Scan appdata config files" to find database hosts set inside apps.');
     return '<div class="ds-summary"><p>' + parts.join('</p><p>') + '</p></div>';
   }
 

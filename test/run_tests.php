@@ -68,8 +68,8 @@ $S = ['--input', "$tmp/static/inspect.json", '--server-ip', '192.168.1.10', '--s
 
 [$text, $err, $code] = cli(array_merge($S, ['--all']));
 check($code === 0, 'text run exits 0', $err);
-check(str_contains($text, '26 containers, 20 dependencies found.'), '26 containers, 20 dependencies', $text);
-check(str_contains($text, 'Config scan: 3 files read'), 'deep scan reads 3 files (log/ and Backups/ skipped)');
+check(str_contains($text, '27 containers, 21 dependencies found.'), '27 containers, 21 dependencies', $text);
+check(str_contains($text, 'Config scan: 4 files read'), 'deep scan reads 4 files (log/ and Backups/ skipped)');
 check(str_contains($text, 'Live check skipped: not available with --input.'), 'live check skipped with --input');
 
 $d = json($S);
@@ -94,8 +94,12 @@ sameEdges($d, [
     'paperless-webserver-1|paperless-broker-1' => 'explicit',
     'paperless-webserver-1|paperless-db-1' => 'explicit',
     'adguardhome-sync|pihole' => 'high',
-], 'exactly the expected 20 dependencies, at the expected levels');
+    'orphan-app|' . substr(hash('sha256', 'gone-vpn'), 0, 12) => 'explicit',
+], 'exactly the expected 21 dependencies, at the expected levels');
 check(evidenceHas($d, 'immich_server', 'immich_postgres', 'env DB_HOSTNAME=immich_postgres'), 'immich_server -> immich_postgres via DB_HOSTNAME');
+check(evidenceHas($d, 'homepage', 'redis', 'REDIS_IMAGE=redis:7', false, 'possible'), 'an image tag like redis:7 stays possible');
+check(evidenceHas($d, 'zigbee2mqtt', 'mosquitto', 'MQTT_BACKUP=mosquitto:1883', false, 'high'), 'name:port on a port the target publishes is likely');
+check(evidenceHas($d, 'orphan-app', substr(hash('sha256', 'gone-vpn'), 0, 12), 'no longer exists'), 'network mode of a deleted container still shows as a dependency');
 check(evidenceHas($d, 'immich_server', 'immich_postgres', 'postgresql://immich:***@immich_postgres:5432/immich'), 'DB_URL password masked as ***');
 check(evidenceHas($d, 'immich_server', 'immich_postgres', 'Port=5432;Password=***'), 'password inside a connection string is masked');
 check(evidenceHas($d, 'grafana', 'postgres', 'the server (192.168.1.10) + port 5432', false, 'high'), 'grafana -> postgres via server IP + GF_DATABASE_PORT');
@@ -107,27 +111,39 @@ check(evidenceHas($d, 'nextcloud', 'redis', 'redis-cli -h redis -a *** ping && m
 check(evidenceHas($d, 'prowlarr', 'qbittorrent', 'inside the network shared with gluetun'), 'prowlarr -> qbittorrent via localhost in gluetun\'s network');
 check(evidenceHas($d, 'tautulli', 'plex', 'port 32400 published by plex'), 'tautulli -> plex via tower:32400 (host network)');
 check(evidenceHas($d, 'homeassistant', 'mosquitto', 'localhost on a host-network container + port 1883'), 'homeassistant -> mosquitto via localhost + MQTT_PORT');
+check(evidenceHas($d, 'immich_server', 'immich_redis', 'redis://default:***@immich_redis:6379'), 'a URL password containing @ is masked whole');
+check(evidenceHas($d, 'immich_server', 'immich_postgres', 'postgres://app:***@immich_postgres:5432/app'), 'a URL password containing / is masked whole');
+check(evidenceHas($d, 'immich_server', 'immich_redis', 'command arg ***'), 'the argument after --redis-password is masked');
+check(evidenceHas($d, 'nextcloud', 'redis', "mysqladmin ping -h 192.168.1.10 -p*** && mysql -h 192.168.1.10 -p*** -e 'select 1' && redis-cli -h redis -p6379 ping"),
+    '-p passwords starting with a digit or quoted are masked, -p6379 (a port) is not');
+check(evidenceHas($d, 'nextcloud', 'redis', "'port' => 6379, 'password' => ***)"), 'a quoted password with a space and ; is masked whole');
+check(evidenceHas($d, 'nextcloud', 'redis', "define( 'AUTH_SALT', *** ); define('NONCE_KEY', ***);"), 'WordPress define() keys and salts are masked');
+check(evidenceHas($d, 'nextcloud', 'redis', '<Password>***</Password>') && evidenceHas($d, 'nextcloud', 'redis', 'key="RedisPassword" value=***'),
+    'XML element and key/value attribute passwords are masked');
 check(evidenceHas($d, 'homepage', 'grafana', "healthcheck curl -fsu *** -H 'Authorization: Bearer ***'"), 'homepage -> grafana from the healthcheck, curl -u and Bearer token masked');
+check(evidenceHas($d, 'homepage', 'grafana', "-H 'X-Api-Key: ***' http://grafana:3000"), 'an X-Api-Key header is masked (hyphenated api-key)');
+check(evidenceHas($d, 'paperless-webserver-1', 'paperless-db-1', 'Authorization: Token *** http://db:5432'), 'an Authorization: Token header is masked');
 check(evidenceHas($d, 'adguardhome-sync', 'pihole', 'container IP', true), 'adguardhome-sync -> pihole has the container-IP note');
 $paths = array_column($d['shared_folders'], 'path');
 sort($paths);
 check($paths === ['/mnt/user/data/downloads', '/mnt/user/data/media', 'volume:z2m_data'], 'shared folders (with /mnt/cache normalization; /etc/localtime not listed)', implode("\n", $paths));
-check(($d['deep_scan']['files'] ?? null) === 3, 'JSON deep_scan.files = 3');
+check(($d['deep_scan']['files'] ?? null) === 4, 'JSON deep_scan.files = 4');
 check($root || (count($d['deep_scan']['unreadable'] ?? []) === 1 && str_ends_with($d['deep_scan']['unreadable'][0], '/locked')),
     'an appdata folder that cannot be opened is skipped and reported', json_encode($d['deep_scan']));
-check(count($d['containers']) === 26 && ($d['tool_version'] ?? null) === 'dev', 'JSON lists 26 containers and tool_version');
+check(count($d['containers']) === 27 && ($d['tool_version'] ?? null) === 'dev', 'JSON lists 27 containers and tool_version');
 check(in_array('2048', array_column($d['containers'], 'name'), true), 'an all-digit container name stays a string in JSON');
 check(array_column(array_filter($d['containers'], fn($c) => !$c['running']), 'name') === ['sonarr'], 'JSON marks sonarr as stopped');
 
 [$json] = cli(array_merge($S, ['--json']));
-$leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678'],
+$leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678',
+    'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99'],
     fn($s) => str_contains($text . $json, $s));
 check(!$leaks, 'no secrets in text or JSON output', implode(', ', $leaks));
 [$shown] = cli(array_merge($S, ['--show-secrets']));
 check(str_contains($shown, 'sup3rs3cret') && str_contains($shown, 'connpw1') && str_contains($shown, 'hcpw2'), '--show-secrets shows them');
 
 [$out] = cli(array_merge($S, ['--min', 'high']));
-check(str_contains($out, '18 dependencies found (min: high)'), '--min high hides the 2 possible matches', strtok($out, "\n"));
+check(str_contains($out, '19 dependencies found (min: high)'), '--min high hides the 2 possible matches', strtok($out, "\n"));
 [$out, $err, $code] = cli(array_merge($S, ['--target', 'IMMICH_POSTGRES']));
 check($code === 0 && str_contains($out, 'immich_postgres is used by (1):') && str_contains($out, 'immich_postgres uses (0):'), '--target is case-insensitive', $out . $err);
 [$out, $err, $code] = cli(array_merge($S, ['--target', '2048']));
@@ -149,8 +165,8 @@ check($code === 0, 'live fixture builds', $err);
 $L = ['--input', "$tmp/live/inspect.json", '--proc-root', "$tmp/live/proc", '--server-ip', '192.168.1.10', '--samples', '2', '--interval', '0'];
 [$text, $err, $code] = cli($L);
 check($code === 0, 'text run exits 0', $err);
-check(str_contains($text, '9 containers, 7 dependencies found.'), '9 containers, 7 dependencies', $text);
-check(str_contains($text, 'Live check: 10 open connections between containers in 2 checks, 1 container Unix socket.'), '10 connections in 2 checks, 1 Unix socket', $text);
+check(str_contains($text, '11 containers, 7 dependencies found.'), '11 containers, 7 dependencies (none to the stopped mosquitto-old, none from the stale PID of restarted)', $text);
+check(str_contains($text, 'Live check: 5 open connections between containers in 2 checks, 1 container Unix socket.'), '5 distinct connections in 2 checks (not 10 sightings), 1 Unix socket', $text);
 $d = json($L);
 sameEdges($d, [
     'app|db' => 'observed',
@@ -207,6 +223,9 @@ foreach ([[$cli, 'CLI', 'shell_exec', 3], ["$plugin/include/scan.php", 'web endp
     $bad = array_intersect_key($c, $dangerous);
     check(!$bad, "$what has no other write, exec, network or include calls", json_encode($bad));
 }
+preg_match_all("/shell_exec\\(\\s*'([^']*)'/", file_get_contents($cli), $mm);   // the literal command text
+check(count($mm[1]) === 3 && !array_filter($mm[1], fn($l) => preg_match('/[|;&`]|\$\(/', str_replace('2>/dev/null', '', $l))),
+    'each CLI command runs one program (no pipes, ;, & or subshells), so it runs exactly three', implode("\n", $mm[1]));
 $scan = file_get_contents("$plugin/include/scan.php");
 check(str_contains($scan, "!== 'POST'"), 'web endpoint refuses anything but POST (so the CSRF check applies)');
 check(str_contains($scan, 'ignore_user_abort(true)') && str_contains($scan, 'connection_aborted()') && str_contains($scan, 'proc_terminate($proc)'),

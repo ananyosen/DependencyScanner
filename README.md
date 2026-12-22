@@ -52,7 +52,10 @@ Requires Unraid 6.12 or newer.
   dependency-scanner --json                                          # machine-readable
   ```
 
-Scanning appdata config files ("also scan appdata config files", `--deep`) can wake array disks if
+**Array disks.** Every scan, even the default one, lists the top level of each folder that two or more
+containers mount (for example a `/mnt/user/data/media` share used by Plex and Sonarr), looking for
+Unix sockets. If that folder is on the array, this can spin up its disks. Scanning appdata config files
+("Scan appdata config files", `--deep`) reads many more files and can wake array disks too, if
 your appdata lives on the array.
 
 ## Limitations

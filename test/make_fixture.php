@@ -41,7 +41,10 @@ $all = [
         'DB_HOSTNAME=immich_postgres', 'DB_USERNAME=postgres', 'DB_PASSWORD=hunter2', 'DB_DATABASE_NAME=immich',
         'REDIS_HOSTNAME=immich_redis', 'IMMICH_MACHINE_LEARNING_URL=http://immich_machine_learning:3003',
         'DB_URL=postgresql://immich:sup3rs3cret@immich_postgres:5432/immich',
-        'ConnectionStrings__Default=Host=immich_postgres;Port=5432;Password=connpw1']]),   // secret inside a value
+        'ConnectionStrings__Default=Host=immich_postgres;Port=5432;Password=connpw1',      // secret inside a value
+        'REDIS_URL=redis://default:p@ss@w0rd9@immich_redis:6379',                           // '@' inside a URL password
+        'DATABASE_URL=postgres://app:Ab/cd+Ef==@immich_postgres:5432/app'],                 // '/' inside a URL password
+        'cmd' => ['start.sh', '--redis-password', 'pw10@immich_redis']]),                  // secret in the argument after its flag
     c('immich_postgres', ['nets' => ['immich' => ['ip' => '172.20.0.2']]]),
     c('immich_redis', ['nets' => ['immich' => ['ip' => '172.20.0.3']]]),
     c('immich_machine_learning', ['nets' => ['immich' => ['ip' => '172.20.0.4']]]),
@@ -53,7 +56,9 @@ $all = [
             'GF_DATABASE_URL=postgres://192.168.1.10:5432/grafana?user=g&password=qspw5']]),
     // Nextcloud keeps its DB and Redis hosts in config.php, not env vars.
     c('nextcloud', ['publish' => [444 => '443/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.4']], 'appdata' => 'nextcloud',
-        'cmd' => ['sh', '-c', 'redis-cli -h redis -a cmdpw3 ping && mysql -h 192.168.1.10 -pmypw4 -e "select 1"']]),
+        'cmd' => ['sh', '-c', 'redis-cli -h redis -a cmdpw3 ping && mysql -h 192.168.1.10 -pmypw4 -e "select 1"'],
+        // -p passwords starting with a digit or quoted; -p6379 is a port and stays
+        'health' => ['CMD-SHELL', "mysqladmin ping -h 192.168.1.10 -p9dbpw8 && mysql -h 192.168.1.10 -p'S3c ret11' -e 'select 1' && redis-cli -h redis -p6379 ping"]]),
     c('mariadb', ['publish' => [3306 => '3306/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.5']], 'appdata' => 'mariadb',
         'mounts' => [["$appdata/locked", '/locked', true]]]),   // an appdata folder that cannot be opened
     c('redis', ['publish' => [6379 => '6379/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.6']]]),
@@ -70,13 +75,16 @@ $all = [
     c('mosquitto', ['publish' => [1883 => '1883/tcp'], 'nets' => ['bridge' => ['ip' => '172.17.0.9']]]),
     c('homeassistant', ['mode' => 'host', 'expose' => ['8123/tcp'], 'env' => ['MQTT_HOST=localhost', 'MQTT_PORT=1883']]),
     c('zigbee2mqtt', ['nets' => ['bridge' => ['ip' => '172.17.0.10']], 'extra' => ['host.docker.internal:host-gateway'],
-        'env' => ['ZIGBEE2MQTT_CONFIG_MQTT_SERVER=mqtt://host.docker.internal:1883'], 'mounts' => [['vol:z2m_data', '/app/data', true]]]),
+        'env' => ['ZIGBEE2MQTT_CONFIG_MQTT_SERVER=mqtt://host.docker.internal:1883',
+            'ZIGBEE2MQTT_CONFIG_MQTT_BACKUP=mosquitto:1883'],   // host:port on a port mosquitto publishes: likely
+        'mounts' => [['vol:z2m_data', '/app/data', true]]]),
     c('z2m-backup', ['nets' => ['bridge' => ['ip' => '172.17.0.11']], 'mounts' => [['vol:z2m_data', '/backup/z2m', false]]]),
     // Compose stack (e.g. via Compose Manager): explicit depends_on plus env.
     c('paperless-webserver-1', ['nets' => ['paperless_default' => ['ip' => '172.40.0.4', 'aliases' => ['webserver']]],
         'labels' => ['com.docker.compose.project' => 'paperless', 'com.docker.compose.service' => 'webserver',
             'com.docker.compose.depends_on' => 'broker:service_started:false,db:service_started:false'],
-        'env' => ['PAPERLESS_REDIS=redis://broker:6379', 'PAPERLESS_DBHOST=db']]),
+        'env' => ['PAPERLESS_REDIS=redis://broker:6379', 'PAPERLESS_DBHOST=db'],
+        'health' => ['CMD', 'curl', '-fs', '-H', 'Authorization: Token pap3rt0ken99', 'http://db:5432']]),   // CMD form: joined with spaces
     c('paperless-broker-1', ['nets' => ['paperless_default' => ['ip' => '172.40.0.2', 'aliases' => ['broker']]],
         'labels' => ['com.docker.compose.project' => 'paperless', 'com.docker.compose.service' => 'broker']]),
     c('paperless-db-1', ['nets' => ['paperless_default' => ['ip' => '172.40.0.3', 'aliases' => ['db']]],
@@ -86,9 +94,12 @@ $all = [
     c('adguardhome-sync', ['nets' => ['bridge' => ['ip' => '172.17.0.7']], 'env' => ['ORIGIN_URL=http://192.168.1.50:80', 'ORIGIN_PASSWORD=x']]),
     // Bait: words that happen to equal container names.
     c('homepage', ['nets' => ['proxynet' => ['ip' => '172.30.0.9']], 'env' => ['CACHE_TYPE=redis', 'HOMEPAGE_VAR_TITLE=my server',
+        'REDIS_IMAGE=redis:7',   // an image tag, not host:port: redis does not listen on 7
         'HOMEPAGE_VAR_GAME_URL=http://2048:8080'],
         'mounts' => [['/var/run/docker.sock', '/var/run/docker.sock', false], ['/etc/localtime', '/etc/localtime', false]],
-        'health' => ['CMD-SHELL', "curl -fsu admin:hcpw2 -H 'Authorization: Bearer tok3n12345678' http://grafana:3000/api/health || exit 1"]]),
+        'health' => ['CMD-SHELL', "curl -fsu admin:hcpw2 -H 'Authorization: Bearer tok3n12345678' -H 'X-Api-Key: apik3y12345' http://grafana:3000/api/health || exit 1"]]),
+    // Uses the network of a container that has since been deleted: it has no network at all.
+    c('orphan-app', ['mode' => 'container:' . hash('sha256', 'gone-vpn')]),
     // An all-digit name becomes an int array key in PHP.
     c('2048', ['nets' => ['proxynet' => ['ip' => '172.30.0.20']]]),
 ];
@@ -104,10 +115,14 @@ $CONFIG = array (
   'dbuser' => 'nextcloud',
   'dbpassword' => 'Sup3rSecretDbPw',
   'memcache.locking' => '\\OC\\Memcache\\Redis',
-  'redis' => array ('host' => 'redis', 'port' => 6379),
+  'redis' => array ('host' => 'redis', 'port' => 6379, 'password' => 'red is;pw6'),
+  // WordPress style: define( 'DB_HOST', 'redis' ); define( 'AUTH_SALT', 'salty sa1t;x' ); define('NONCE_KEY', "n0nce12");
   'overwrite.cli.url' => 'https://cloud.example.com',
 );
 PHP);
+// XML forms: an element and a key/value attribute pair.
+file_put_contents("$appdata/nextcloud/www/nextcloud/config/cache.config",
+    "<Redis><Host>redis</Host><Password>xmlpw12</Password></Redis>\n<add key=\"RedisPassword\" value=\"attr pw13\" host=\"redis\"/>\n");
 @mkdir("$appdata/nextcloud/log", 0777, true);
 file_put_contents("$appdata/nextcloud/log/nextcloud.log", "connect to postgres failed\n");   // skipped dir
 @mkdir("$appdata/sonarr", 0777, true);
