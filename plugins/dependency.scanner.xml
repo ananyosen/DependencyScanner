@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Community Applications template. PluginURL and Support must match pluginURL and support in dependency.scanner.plg
+     (test/check_plg.php checks this). -->
+<Plugin>
+  <Name>Dependency Scanner</Name>
+  <PluginURL>https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg</PluginURL>
+  <Support>https://github.com/ananyosen/DependencyScanner/issues</Support>
+  <Project>https://github.com/ananyosen/DependencyScanner</Project>
+  <Icon>https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/icon.svg</Icon>
+  <Category>Tools:Utilities</Category>
+  <License>MIT</License>
+  <MinVer>6.12.0</MinVer>
+  <Overview>Shows which Docker containers depend on which, so you know what breaks before you stop or change one. Besides what Docker records (shared networks, links, Compose depends_on, docker.sock mounts), it finds container names and IPs used as hosts in env vars, commands, healthchecks, labels and appdata config files (e.g. Immich's DB_HOSTNAME=immich_postgres), open connections between containers, Unix sockets and shared folders. Each dependency comes with its evidence and a confidence level; passwords are masked. Read-only: it never changes containers or files. Open it from Settings &gt; User Utilities &gt; Dependency Scanner.</Overview>
+</Plugin>

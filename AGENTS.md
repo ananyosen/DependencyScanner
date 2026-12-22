@@ -26,6 +26,8 @@ src/                           package contents, installed under / on the server
     include/scanner.php        all detection logic: one file, PHP 8.2, no dependencies, JSON out
     include/config.json        version (stamped by build.sh), live-check interval, duration limit;
                                read by the page, scan.php and scanner.php
+plugins/dependency.scanner.xml Community Applications template; PluginURL, Support and MinVer must match the .plg
+ca_profile.xml, icon.svg       Community Applications profile and the icon CA shows (served from main)
 test/                          fixtures, run_tests.php, check_plg.php, check_build.sh
 .github/workflows/             ci.yml (every push), release.yml (manual); .gitea/workflows mirrors them
 ```

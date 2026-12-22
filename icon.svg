@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Dependency Scanner</title>
+  <!-- Containers (boxes) linked to the one they depend on, which is highlighted. -->
+  <rect width="128" height="128" rx="24" fill="#1f6feb"/>
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M32 40 L64 88"/>
+    <path d="M64 40 L64 88"/>
+    <path d="M96 40 L64 88"/>
+  </g>
+  <g fill="#ffffff">
+    <rect x="18" y="22" width="28" height="22" rx="5"/>
+    <rect x="50" y="22" width="28" height="22" rx="5"/>
+    <rect x="82" y="22" width="28" height="22" rx="5"/>
+  </g>
+  <rect x="44" y="80" width="40" height="28" rx="6" fill="#ffb224" stroke="#ffffff" stroke-width="4"/>
+</svg>

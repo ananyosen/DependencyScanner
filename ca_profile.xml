@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>Dependency Scanner: an Unraid plugin that shows which Docker containers depend on which, so you know what breaks before you stop or change one. Read-only.</Profile>
+  <Icon>https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/icon.svg</Icon>
+  <WebPage>https://github.com/ananyosen/DependencyScanner</WebPage>
+  <!-- Once the forum support thread exists: <Forum>https://forums.unraid.net/topic/...</Forum> -->
+</CommunityApplications>

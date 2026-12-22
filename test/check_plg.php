@@ -20,6 +20,23 @@ if ((string) $a['version'] !== $version) $err("PLUGIN version is '{$a['version']
 if ((string) $a['pluginURL'] !== 'https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg') $err("pluginURL is '{$a['pluginURL']}'");
 if ((string) $a['min'] === '') $err('PLUGIN has no min Unraid version');
 
+// The Community Applications template must agree with the .plg, and its icon must exist in the repo.
+$root = dirname(__DIR__);
+$ca = @simplexml_load_file("$root/plugins/dependency.scanner.xml");
+if ($ca === false) {
+    $err('plugins/dependency.scanner.xml is not valid XML');
+} else {
+    if (trim((string) $ca->PluginURL) !== (string) $a['pluginURL']) $err("CA template PluginURL '{$ca->PluginURL}' differs from the .plg pluginURL");
+    if (trim((string) $ca->Support) !== (string) $a['support']) $err("CA template Support '{$ca->Support}' differs from the .plg support");
+    if (trim((string) $ca->MinVer) !== (string) $a['min']) $err("CA template MinVer '{$ca->MinVer}' differs from the .plg min");
+    $icon = 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/';
+    if (!str_starts_with(trim((string) $ca->Icon), $icon) || !is_file($root . '/' . substr(trim((string) $ca->Icon), strlen($icon)))) {
+        $err("CA template Icon '{$ca->Icon}' is not a file in this repo on raw.githubusercontent.com");
+    }
+}
+$profile = @simplexml_load_file("$root/ca_profile.xml");
+if ($profile === false || trim((string) $profile->Profile) === '') $err('ca_profile.xml is missing, invalid or has an empty Profile');
+
 $downloads = [];
 foreach ($xml->FILE as $f) if (isset($f->URL)) $downloads[] = $f;
 if (count($downloads) !== 1) {
