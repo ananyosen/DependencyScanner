@@ -29,7 +29,9 @@ src/                           package contents, installed under / on the server
 plugins/dependency.scanner.xml Community Applications template; PluginURL, Support and MinVer must match the .plg
 ca_profile.xml, icon.svg       Community Applications profile and the icon CA shows (served from main)
 test/                          fixtures, run_tests.php, check_plg.php, check_build.sh
-.github/workflows/             ci.yml (every push), release.yml (manual); .gitea/workflows mirrors them
+.github/workflows/             ci.yml (every push), release.yml (manual), security.yml (every push + weekly);
+                               .gitea/workflows mirrors ci.yml and release.yml
+.github/dependabot.yml         keeps the SHA-pinned actions current
 ```
 
 ## Rules
@@ -65,6 +67,9 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
 - CI (PHP 8.2 and 8.3): `php -l`, `node --check`, `php test/run_tests.php` (fixture expectations and the
   read-only audit) and `bash test/check_build.sh`. The dev machine is Windows without PHP, so CI is
   where the PHP gets tested.
+- Security (GitHub only): ClamAV on the built package, Semgrep (`--error`, `test/` excluded) and CodeQL.
+  Pin every action to a full commit SHA with a `# vX.Y.Z` comment, in `.gitea` too. A Semgrep finding
+  that is not a real problem gets a `nosemgrep: <rule id>` comment with the reason, never a blanket skip.
 - Release: run *Actions > Release* on `main`. In *notes*, separate changes with `;`. The workflow
   tests, builds, tags and publishes the GitHub release with the `.txz` and the filled-in `.plg`;
   nothing is committed back to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.

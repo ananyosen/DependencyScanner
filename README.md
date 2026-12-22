@@ -1,5 +1,8 @@
 # Dependency Scanner: Docker container dependencies for Unraid
 
+[![CI](https://github.com/ananyosen/DependencyScanner/actions/workflows/ci.yml/badge.svg)](https://github.com/ananyosen/DependencyScanner/actions/workflows/ci.yml)
+[![Security](https://github.com/ananyosen/DependencyScanner/actions/workflows/security.yml/badge.svg)](https://github.com/ananyosen/DependencyScanner/actions/workflows/security.yml)
+
 An Unraid plugin that answers: *if I stop or change this container, what else breaks?*
 
 Unraid has no dependency view, and many dependencies exist only as a string. Immich's
@@ -69,7 +72,33 @@ file formats one by one, so it misses:
 
 So treat an empty result as "nothing found", not "nothing depends on it".
 
-## Verify a release
+## Security
+
+Like every Unraid plugin, it runs as root, so here is exactly what it does:
+
+- **Commands:** the scanner runs only `docker ps -aq --no-trunc`, `docker inspect <ids>` (each ID
+  escaped) and `ip -4 -o addr show`. Everything else comes from reading `/proc` and, if you tick
+  **Scan appdata config files**, text config files. It writes nothing and opens no network connections.
+- **One process start, and why:** the web endpoint (`include/scan.php`) starts the scanner with
+  `proc_open`. A separate process is what makes **Stop** work: while the scan runs, the endpoint sends
+  a space to the browser every 2 s, notices when the browser has gone, and ends the scanner. It passes
+  an argument array, so no shell is involved, and the only input it takes from the browser, the
+  duration, must be a whole number of seconds. Semgrep flags this call as possible command injection,
+  so the line carries a `nosemgrep` comment giving this reason. It is the only exception.
+- **Web requests:** the endpoint accepts POST only, so Unraid checks its CSRF token. Nothing runs when
+  the page loads, and every value shown on the page is escaped, since it comes from container images.
+- **Secrets:** passwords, tokens and keys are masked in everything the scanner outputs. There is no
+  option to turn masking off.
+- **Checked on every push:** `test/run_tests.php` reads the PHP tokens to confirm the scanner runs only
+  those three commands and `scan.php` makes only that one `proc_open` call, with no other file write,
+  command or network call. The **Security** workflow also runs weekly. It scans the package built
+  from HEAD with ClamAV, and runs static analysis with Semgrep (PHP, JS, workflows, leaked secrets) and
+  CodeQL (JS, workflows). An antivirus scan of script code proves little on its own; the static
+  analysis is the part that looks at what the code does.
+
+Found a security problem? Please open a [GitHub issue](https://github.com/ananyosen/DependencyScanner/issues).
+
+
 
 Packages are built reproducibly by GitHub Actions. To check one, check out the release tag and run
 `bash build.sh VERSION`. The SHA-256 must match the one in `dependency.scanner.plg` and in the release
@@ -83,6 +112,7 @@ secrets masked), the tests and the release process. In short:
 - `php test/run_tests.php` runs the fixture tests and the read-only audit.
 - `bash test/check_build.sh` checks the package build.
 - CI runs both on every push. To release, run the **Release** workflow on `main`.
+- The **Security** workflow runs on every push and weekly; see [Security](#security).
 
 ## AI disclaimer
 

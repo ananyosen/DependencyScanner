@@ -1,0 +1,69 @@
+name: Security
+
+# Every push and PR, plus weekly so new malware signatures and rules are applied to an unchanged HEAD.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  malware-scan:
+    name: Malware scan (ClamAV) of the package built from HEAD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the package as a release would
+        run: |
+          bash build.sh 2000.01.01
+          mkdir -p scan/package
+          tar -xJf dist/dependency.scanner-2000.01.01-noarch-1.txz -C scan/package
+          cp dist/dependency.scanner-2000.01.01-noarch-1.txz dependency.scanner.plg scan/
+
+      # The official image ships with the signature database; freshclam brings it up to date first.
+      - name: Scan the package, its contents and the .plg
+        run: |
+          docker run --rm -v "$PWD/scan:/scan:ro" --entrypoint sh clamav/clamav:stable -c \
+            'freshclam --stdout --quiet || echo "freshclam failed: scanning with the bundled signatures"; clamscan --version; clamscan --recursive --infected --scan-archive=yes /scan'
+
+  semgrep:
+    name: Static analysis (Semgrep)
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # test/ holds fake secrets and runs commands on purpose. A finding that is not a real problem gets a
+      # "nosemgrep: <rule>" comment with the reason next to it.
+      - name: Scan PHP, JavaScript, workflows and secrets
+        run: >
+          semgrep scan --error --metrics=off --exclude test --exclude dist
+          --config p/php --config p/javascript --config p/secrets --config p/github-actions
+
+  codeql:
+    name: Static analysis (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # CodeQL has no PHP support: Semgrep covers the PHP.
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

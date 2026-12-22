@@ -27,7 +27,9 @@ if (($_POST['deep'] ?? '') === '1') $cmd[] = '--deep';
 
 ignore_user_abort(true);   // notice the disconnect ourselves, so the scanner is stopped instead of left running
 set_time_limit($duration + 900);
-$proc = proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+// An argument array runs without a shell; the only user input is $duration, validated as an integer above.
+// nosemgrep: php.lang.security.injection.tainted-exec.tainted-exec, php.lang.security.tainted-exec.tainted-exec
+$proc = proc_open($cmd,[0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 if (!is_resource($proc)) reply(500, ['error' => 'could not start the scanner']);
 stream_set_blocking($pipes[1], false);
 stream_set_blocking($pipes[2], false);
