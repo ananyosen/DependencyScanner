@@ -21,13 +21,15 @@ $duration = filter_var($_POST['duration'] ?? '0', FILTER_VALIDATE_INT, ['options
 if ($duration === false) reply(400, ['error' => "the live check duration must be a whole number of seconds from 0 to $max"]);
 
 // Argument array: no shell. Warnings off, so they can't corrupt the JSON or be logged to disk.
-$cmd = [is_executable('/usr/bin/php') ? '/usr/bin/php' : 'php', '-d', 'display_errors=0', '-d', 'log_errors=0',
+// allow_url_fopen=0: file functions can't open URLs, so the scanner can't reach the network even by mistake.
+$cmd = [is_executable('/usr/bin/php') ? '/usr/bin/php' : 'php', '-d', 'display_errors=0', '-d', 'log_errors=0', '-d', 'allow_url_fopen=0',
     __DIR__ . '/scanner.php', '--duration', (string) $duration];
 if (($_POST['deep'] ?? '') === '1') $cmd[] = '--deep';
 
 ignore_user_abort(true);   // notice the disconnect ourselves, so the scanner is stopped instead of left running
 set_time_limit($duration + 900);
-// An argument array runs without a shell; the only user input is $duration, validated as an integer above.
+// An argument array runs without a shell. The user input is $duration (validated as an integer above) and
+// whether to add the fixed '--deep'.
 // nosemgrep: php.lang.security.injection.tainted-exec.tainted-exec, php.lang.security.tainted-exec.tainted-exec
 $proc = proc_open($cmd,[0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 if (!is_resource($proc)) reply(500, ['error' => 'could not start the scanner']);

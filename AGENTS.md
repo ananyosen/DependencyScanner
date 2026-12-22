@@ -39,7 +39,8 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
 1. **Read-only.** The scanner never writes, deletes or chmods anything, never changes containers and never
    opens network connections. It runs exactly three commands: `docker ps -aq --no-trunc`,
    `docker inspect <ids>` (escaped) and `ip -4 -o addr show`. Prefer reading `/proc` or files over
-   adding commands. `run_tests.php` enforces this by scanning the PHP tokens.
+   adding commands. `run_tests.php` enforces this by scanning the PHP tokens, and `scan.php` runs the
+   scanner with `allow_url_fopen=0`.
 2. **Single-file scanner, PHP 8.2+, no dependencies.** It is not a user command: it takes only the
    options `scan.php` and the tests pass, refuses anything else, and does nothing when requested by
    URL. The page only renders its JSON; if you change the JSON shape, update `dependency-scanner.js`.
@@ -73,9 +74,9 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
 - Release: run *Actions > Release* on `main`. In *notes*, separate changes with `;`. The workflow
   tests, builds, tags and publishes the GitHub release with the `.txz` and the filled-in `.plg`;
   nothing is committed back to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
-- The tool has not yet been run on a real Unraid server. Still to check there: detection on real
-  containers, the icon, the plugin-list README, the `launch` link, styling in each
-  theme, whether the 2 s spaces keep long scans alive behind nginx, and whether Stop kills the scanner.
+- It runs on a real Unraid server, but CI can't test what only a server shows: detection on real
+  containers, styling in each theme, the 2 s spaces keeping long scans alive behind nginx, and Stop
+  ending the scanner. Check those on a server after changing the page, `scan.php` or the scanner.
 
 ## Known blind spots
 

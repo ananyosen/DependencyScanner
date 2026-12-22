@@ -231,12 +231,17 @@ foreach ([[$scanner, 'scanner', 'shell_exec', 3], ["$plugin/include/scan.php", '
 preg_match_all("/shell_exec\\(\\s*'([^']*)'/", file_get_contents($scanner), $commands);   // the literal command text
 check(count($commands[1]) === 3 && !array_filter($commands[1], fn($cmd) => preg_match('/[|;&`]|\$\(/', str_replace('2>/dev/null', '', $cmd))),
     'each scanner command runs one program (no pipes, ;, & or subshells), so it runs exactly three', implode("\n", $commands[1]));
+$programs = $commands[1];
+sort($programs);
+check($programs === ['docker inspect ', 'docker ps -aq --no-trunc 2>/dev/null', 'ip -4 -o addr show 2>/dev/null'],
+    'the three commands are docker ps, docker inspect and ip addr show', implode("\n", $programs));
 check(str_contains(file_get_contents($scanner), "PHP_SAPI !== 'cli'"), 'the scanner does nothing when requested by URL');
 $scan = file_get_contents("$plugin/include/scan.php");
 check(str_contains($scan, "!== 'POST'"), 'web endpoint refuses anything but POST (so the CSRF check applies)');
 check(str_contains($scan, 'ignore_user_abort(true)') && str_contains($scan, 'connection_aborted()') && str_contains($scan, 'proc_terminate($proc)'),
     'web endpoint stops the scanner when the browser goes away (Stop button)');
 check(str_contains($scan, "'max_duration'") && !str_contains($scan, '--interval'), 'web endpoint takes the duration limit and interval from config.json');
+check(str_contains($scan, "'allow_url_fopen=0'"), 'web endpoint starts the scanner with URL file access turned off');
 $page = file_get_contents("$plugin/DependencyScanner.page");
 check(str_starts_with($page, 'Menu="Utilities"') && str_contains($page, "\n---\n"), 'DependencyScanner.page is a Settings > User Utilities page');
 preg_match('#<select id="ds-min">(.*?)</select>#s', $page, $minSelect);
