@@ -16,12 +16,17 @@ $dsV = rawurlencode($dsVersion);
     <dt>Scan appdata config files:</dt>
     <dd><input type="checkbox" id="ds-deep">
       <span class="ds-hint">finds database hosts set inside apps (e.g. Nextcloud's config.php); can wake array disks</span></dd>
-    <dt>Live checks:</dt>
-    <dd><select id="ds-samples">
-      <option value="1">1</option><option value="3">3 (4 s)</option><option value="5">5 (8 s)</option><option value="10">10 (18 s)</option>
-    </select></dd>
+    <dt>Watch live connections for:</dt>
+    <dd><select id="ds-duration">
+      <option value="0">one check</option><option value="10">10 seconds</option><option value="30">30 seconds</option>
+      <option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option>
+      <option value="custom">custom&hellip;</option>
+    </select>
+      <span id="ds-custom-box" hidden><input type="number" id="ds-custom" class="ds-custom" min="0" max="3600" step="1" value="600"> seconds (up to 3600)</span>
+      <span class="ds-hint">checks every 2 s; longer catches apps that connect now and then</span></dd>
     <dt>&nbsp;</dt>
-    <dd><input type="button" id="ds-scan" value="Scan"> <span id="ds-status" class="ds-status"></span></dd>
+    <dd><input type="button" id="ds-scan" value="Scan"><input type="button" id="ds-stop" value="Stop" hidden>
+      <span id="ds-status" class="ds-status"></span></dd>
   </dl>
   <dl id="ds-filters" hidden>
     <dt>Show:</dt>

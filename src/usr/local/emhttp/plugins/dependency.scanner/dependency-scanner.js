@@ -9,7 +9,7 @@
   var LABEL = { explicit: 'explicit', observed: 'observed', high: 'likely', possible: 'possible' };
   var STORE = 'dependency-scanner.options', SHOWN = 4;
   var el = function (id) { return document.getElementById(id); };
-  var data = null;
+  var data = null, request = null, timer = null;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -23,29 +23,56 @@
     var o = {};
     try { o = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) {}
     el('ds-deep').checked = !!o.deep;
-    if (o.samples) el('ds-samples').value = String(o.samples);
+    if (o.duration && el('ds-duration').querySelector('option[value="' + o.duration + '"]')) el('ds-duration').value = o.duration;
+    if (o.custom >= 0) el('ds-custom').value = String(o.custom);
     if (o.min) el('ds-min').value = String(o.min);
+    toggleCustom();
   }
   function saveOptions() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ deep: el('ds-deep').checked, samples: +el('ds-samples').value, min: +el('ds-min').value }));
+      localStorage.setItem(STORE, JSON.stringify({ deep: el('ds-deep').checked, duration: el('ds-duration').value,
+        custom: +el('ds-custom').value, min: +el('ds-min').value }));
     } catch (e) {}
   }
+  function toggleCustom() { el('ds-custom-box').hidden = el('ds-duration').value !== 'custom'; }
+  // Seconds of live checking, or -1 if the custom value is not a whole number from 0 to 3600.
+  function duration() {
+    var v = el('ds-duration').value === 'custom' ? el('ds-custom').value.trim() : el('ds-duration').value;
+    return /^\d+$/.test(v) && +v <= 3600 ? +v : -1;
+  }
+  function clock(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function setStatus(html, isError) {
     el('ds-status').innerHTML = html;
     el('ds-status').classList.toggle('ds-error', !!isError);
   }
 
+  function running(on) {
+    el('ds-scan').hidden = on;
+    el('ds-stop').hidden = !on;
+    el('ds-duration').disabled = el('ds-custom').disabled = el('ds-deep').disabled = on;
+    if (!on) { clearInterval(timer); request = null; }
+  }
+
   function scan() {
-    var samples = +el('ds-samples').value || 1, deep = el('ds-deep').checked, wait = (samples - 1) * 2;
+    var secs = duration(), deep = el('ds-deep').checked, start = Date.now();
+    if (secs < 0) { setStatus('Enter a custom duration from 0 to 3600 seconds.', true); return; }
     saveOptions();
-    el('ds-scan').disabled = true;
-    setStatus('<i class="fa fa-spinner fa-spin"></i> Scanning' + (wait ? ' (live check takes about ' + wait + ' s)' : '') +
-      (deep ? ', reading appdata config files' : '') + '&hellip;');
-    // A jQuery POST gets Unraid's csrf_token added automatically.
-    jQuery.ajax({ url: '/plugins/dependency.scanner/include/scan.php', type: 'POST', dataType: 'json', timeout: 0,
-      data: { deep: deep ? '1' : '0', samples: samples } })
+    running(true);
+    var tick = function () {
+      var t = Math.round((Date.now() - start) / 1000);
+      setStatus('<i class="fa fa-spinner fa-spin"></i> Scanning ' + clock(t) + (secs ? ' (watching connections for ' + clock(secs) + ')' : '') +
+        (deep ? ', reading appdata config files' : '') + '&hellip;');
+    };
+    tick();
+    timer = setInterval(tick, 1000);
+    // A jQuery POST gets Unraid's csrf_token added automatically. Aborting the request stops the scan on the server.
+    request = jQuery.ajax({ url: '/plugins/dependency.scanner/include/scan.php', type: 'POST', dataType: 'json', timeout: 0,
+      data: { deep: deep ? '1' : '0', duration: secs } });
+    request
       .done(function (d) {
+        running(false);
+        // Once the scan has started, errors arrive as a normal reply with an "error" field.
+        if (!d || d.error || !d.edges) return failed((d && d.error) || 'no valid reply');
         data = d;
         fillTargets();
         el('ds-filters').hidden = false;
@@ -53,13 +80,15 @@
         setStatus('Scanned at ' + esc(new Date().toLocaleTimeString()) + '.');
       })
       .fail(function (xhr, textStatus) {
+        running(false);
+        if (textStatus === 'abort') return setStatus('Scan stopped.');
         // A rejected csrf_token gets an empty reply (or a 403): usually the page is older than the session.
-        var msg = (xhr.responseJSON && xhr.responseJSON.error) ||
-          (xhr.status === 403 || textStatus === 'parsererror' ? 'no valid reply; reload the page and try again' : xhr.statusText || 'request failed');
-        setStatus('<i class="fa fa-exclamation-triangle"></i> Scan failed: ' + esc(msg), true);
-      })
-      .always(function () { el('ds-scan').disabled = false; });
+        failed((xhr.responseJSON && xhr.responseJSON.error) ||
+          (xhr.status === 403 || textStatus === 'parsererror' ? 'no valid reply; reload the page and try again' : xhr.statusText || 'request failed'));
+      });
   }
+  function failed(msg) { setStatus('<i class="fa fa-exclamation-triangle"></i> Scan failed: ' + esc(msg), true); }
+  function stop() { if (request) request.abort(); }
 
   function fillTargets() {
     var sel = el('ds-target'), keep = sel.value;
@@ -116,7 +145,7 @@
     parts.push(lc.status === 'done'
       ? 'Live check: ' + plural(lc.connections, 'open connection', 'open connections') + ' between containers in ' +
         plural(lc.samples, 'check', 'checks') + ', ' + plural(lc.unix_listeners, 'container Unix socket', 'container Unix sockets') + '.' +
-        (lc.samples === 1 ? ' Use more live checks to catch connections that come and go.' : '')
+        (lc.samples === 1 ? ' Watch for longer to catch connections that come and go.' : '')
       : 'Live check skipped: ' + esc(lc.reason || 'unknown reason') + '.');
     parts.push(ds
       ? 'Config scan: ' + plural(ds.files, 'file', 'files') + ' read' +
@@ -170,6 +199,8 @@
 
   loadOptions();
   el('ds-scan').addEventListener('click', scan);
+  el('ds-stop').addEventListener('click', stop);
+  el('ds-duration').addEventListener('change', toggleCustom);
   el('ds-min').addEventListener('change', render);
   el('ds-target').addEventListener('change', render);
   el('ds-download').addEventListener('click', download);

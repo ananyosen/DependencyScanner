@@ -169,6 +169,11 @@ check(evidenceHas($d, 'homeassistant', 'mosquitto', 'via localhost'), 'homeassis
 check(evidenceHas($d, 'zigbee2mqtt', 'mosquitto', '192.168.1.10:1883 via server IP'), 'zigbee2mqtt -> mosquitto via server IP (tcp6 v4-mapped)');
 [$out] = cli(array_merge($L, ['--no-live']));
 check(str_contains($out, 'Live check skipped: turned off with --no-live.'), '--no-live skips the live check');
+$LD = array_merge(array_slice($L, 0, 6), ['--duration', '1', '--interval', '0.5']);
+check((json($LD)['live_check']['samples'] ?? null) === 3, '--duration 1 --interval 0.5 makes 3 checks');
+check((json(array_merge(array_slice($L, 0, 6), ['--duration', '0']))['live_check']['samples'] ?? null) === 1, '--duration 0 makes one check');
+[, $err, $code] = cli(array_merge($L, ['--duration', '4']));
+check($code !== 0 && str_contains($err, 'not both'), '--duration with --samples is refused', $err);
 
 echo "\nRead-only audit (AGENTS.md §7.3, static part)\n";
 /** Function calls in a PHP file, by name, plus include/eval/backtick constructs. */
@@ -202,7 +207,10 @@ foreach ([[$cli, 'CLI', 'shell_exec', 3], ["$plugin/include/scan.php", 'web endp
     $bad = array_intersect_key($c, $dangerous);
     check(!$bad, "$what has no other write, exec, network or include calls", json_encode($bad));
 }
-check(str_contains(file_get_contents("$plugin/include/scan.php"), "!== 'POST'"), 'web endpoint refuses anything but POST (so the CSRF check applies)');
+$scan = file_get_contents("$plugin/include/scan.php");
+check(str_contains($scan, "!== 'POST'"), 'web endpoint refuses anything but POST (so the CSRF check applies)');
+check(str_contains($scan, 'ignore_user_abort(true)') && str_contains($scan, 'connection_aborted()') && str_contains($scan, 'proc_terminate($proc)'),
+    'web endpoint stops the CLI when the browser goes away (Stop button)');
 $p = file_get_contents("$plugin/DependencyScanner.page");
 check(str_starts_with($p, 'Menu="Utilities"') && str_contains($p, "\n---\n"), 'DependencyScanner.page is a Settings > User Utilities page');
 

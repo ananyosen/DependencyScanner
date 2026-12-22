@@ -14,6 +14,7 @@
  *   php dependency-scanner.php                     everything, grouped by what is depended on
  *   php dependency-scanner.php --target postgres   what uses "postgres", and what it uses
  *   php dependency-scanner.php --deep              also scan config files in appdata mounts
+ *   php dependency-scanner.php --duration 60       check live connections for 60 s, every 2 s
  *   php dependency-scanner.php --samples 5         check live connections 5 times (2 s apart)
  *   php dependency-scanner.php --no-live           skip the live connection check
  *   php dependency-scanner.php --min high          hide "possible" matches
@@ -45,7 +46,7 @@ const LOOPBACK = ['localhost', '127.0.0.1', 'ip6-localhost'];
 const JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 
 $opt = getopt('', ['target:', 'deep', 'min:', 'json', 'show-secrets', 'server-ip:', 'server-name:',
-    'input:', 'all', 'no-live', 'samples:', 'interval:', 'proc-root:', 'help', 'version']);
+    'input:', 'all', 'no-live', 'samples:', 'duration:', 'interval:', 'proc-root:', 'help', 'version']);
 if (isset($opt['version'])) {
     echo 'dependency-scanner ', VERSION, "\n";
     exit(0);
@@ -58,8 +59,11 @@ if (isset($opt['help'])) {
 $min = $opt['min'] ?? 'possible';
 if (!isset(RANK[$min])) fail("--min must be explicit, observed, high or possible");
 $showSecrets = isset($opt['show-secrets']);
-$samples = max(1, (int) ($opt['samples'] ?? 1));
 $interval = max(0.0, (float) ($opt['interval'] ?? 2));
+if (isset($opt['duration'], $opt['samples'])) fail('use --duration or --samples, not both');
+$samples = isset($opt['duration'])
+    ? 1 + ($interval > 0 ? (int) floor(max(0.0, (float) $opt['duration']) / $interval) : 0)
+    : max(1, (int) ($opt['samples'] ?? 1));
 $procRoot = rtrim($opt['proc-root'] ?? '/proc', '/');
 
 // ---------- collect ----------
@@ -652,7 +656,7 @@ if ($live['status'] === 'done') {
     printf("Live check: %d open connection%s between containers in %d check%s, %d container Unix socket%s.%s\n",
         $live['connections'], $live['connections'] === 1 ? '' : 's', $live['samples'], $live['samples'] === 1 ? '' : 's',
         $live['unix_listeners'], $live['unix_listeners'] === 1 ? '' : 's',
-        $live['samples'] === 1 ? ' Use --samples 5 to catch connections that come and go.' : '');
+        $live['samples'] === 1 ? ' Use --duration 60 to catch connections that come and go.' : '');
 } else {
     echo "Live check skipped: {$live['reason']}.\n";
 }

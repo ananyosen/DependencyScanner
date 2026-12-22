@@ -46,10 +46,10 @@ Requires Unraid 6.12 or newer.
 - **Terminal:** `dependency-scanner --help`. Some examples:
 
   ```bash
-  dependency-scanner --target immich_postgres                    # what uses it, and what it uses
-  dependency-scanner --deep --samples 5 --target immich_postgres  # thorough: config files + 5 live checks
-  dependency-scanner --min high                                   # hide "possible" matches
-  dependency-scanner --json                                       # machine-readable
+  dependency-scanner --target immich_postgres                        # what uses it, and what it uses
+  dependency-scanner --deep --duration 120 --target immich_postgres  # thorough: config files + 2 min of live checks
+  dependency-scanner --min high                                      # hide "possible" matches
+  dependency-scanner --json                                          # machine-readable
   ```
 
 Scanning appdata config files ("also scan appdata config files", `--deep`) can wake array disks if

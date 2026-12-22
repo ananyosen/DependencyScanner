@@ -31,3 +31,4 @@
 .ds-summary { margin-top: 18px; opacity: .85; }
 .ds-summary p { margin: 2px 0; }
 .ds-footer { margin-top: 18px; font-size: .85em; opacity: .55; }
+.ds input.ds-custom { width: 6em; min-width: 0; margin-left: 6px; }

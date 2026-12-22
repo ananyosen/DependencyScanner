@@ -42,9 +42,12 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
 4. **Avoid false positives.** Bare-word matches stay at the `possible` level; add a note rather than
    guess.
 5. **Mind array disks.** `--deep` keeps its caps (512 KB per file, depth 6, 3000 files per container).
-6. **Web code:** `scan.php` accepts POST only (so Unraid checks the CSRF token) and runs the CLI through
-   a `proc_open` argument array, with no shell. The JS escapes every value it shows, because they come
-   from container images. Nothing runs on page load, and the page writes nothing on the server.
+6. **Web code:** `scan.php` accepts POST only (so Unraid checks the CSRF token) and runs the CLI
+   through a `proc_open` argument array, with no shell. While it runs, `scan.php` sends a space every
+   2 s, which keeps nginx from timing out and detects a closed browser: **Stop** aborts the request, and
+   `scan.php` then terminates the CLI. So errors after the first space come back as `{"error": ...}`
+   with status 200. The JS escapes every value it shows, because they come from container images.
+   Nothing runs on page load, and the page writes nothing on the server.
 7. **Packaging:** never hand-edit `version`/`sha256` in the `.plg`. Versions are `YYYY.MM.DD[a-z]`,
    compared as plain strings by Unraid. The package must stay reproducible.
 8. **Every new detector or fix gets a fixture case.** `--input` (saved inspect JSON) and `--proc-root`
@@ -60,7 +63,7 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
   nothing is committed back to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
 - The tool has not yet been run on a real Unraid server. Still to check there: detection on real
   containers, the icon, the plugin-list README, the `launch` link, styling in each
-  theme, and whether nginx/php-fpm time out long `--deep` scans.
+  theme, whether the 2 s spaces keep long scans alive behind nginx, and whether Stop kills the CLI.
 
 ## Known blind spots
 
