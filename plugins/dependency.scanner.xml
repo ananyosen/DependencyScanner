@@ -7,6 +7,7 @@
   <Support>https://github.com/ananyosen/DependencyScanner/issues</Support>
   <Project>https://github.com/ananyosen/DependencyScanner</Project>
   <Icon>https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/icon.svg</Icon>
+  <Screenshot>https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/docs/screenshot.png</Screenshot>
   <Category>Tools:Utilities</Category>
   <License>MIT</License>
   <MinVer>6.12.0</MinVer>

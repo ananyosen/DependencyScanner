@@ -21,6 +21,8 @@ evidence behind it. Passwords, tokens and keys it recognises are masked.
 **It is read-only.** It never changes containers or files and opens no network connections. It runs
 three commands, `docker ps`, `docker inspect` and `ip addr show`, and otherwise only reads.
 
+![Dependency Scanner showing what uses an InfluxDB container: open connections from Grafana, SpeedFlux and Telegraf, and SpeedFlux's INFLUX_DB_ADDRESS setting](docs/screenshot.png)
+
 ## Why it exists
 
 Upgrading Immich to [v4](https://immich.app/blog/v4-migration) meant upgrading its Postgres container too. Before doing that, I wanted to know
