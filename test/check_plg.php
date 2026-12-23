@@ -29,9 +29,13 @@ if ($ca === false) {
     if (trim((string) $ca->PluginURL) !== (string) $a['pluginURL']) $err("CA template PluginURL '{$ca->PluginURL}' differs from the .plg pluginURL");
     if (trim((string) $ca->Support) !== (string) $a['support']) $err("CA template Support '{$ca->Support}' differs from the .plg support");
     if (trim((string) $ca->MinVer) !== (string) $a['min']) $err("CA template MinVer '{$ca->MinVer}' differs from the .plg min");
-    $icon = 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/';
-    if (!str_starts_with(trim((string) $ca->Icon), $icon) || !is_file($root . '/' . substr(trim((string) $ca->Icon), strlen($icon)))) {
-        $err("CA template Icon '{$ca->Icon}' is not a file in this repo on raw.githubusercontent.com");
+    $raw = 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/';
+    foreach (['Icon' => $ca->Icon, 'Screenshot' => $ca->Screenshot] as $tag => $url) {
+        $url = trim((string) $url);
+        if ($tag === 'Screenshot' && $url === '') continue;   // optional
+        if (!str_starts_with($url, $raw) || !is_file($root . '/' . substr($url, strlen($raw)))) {
+            $err("CA template $tag '$url' is not a file in this repo on raw.githubusercontent.com");
+        }
     }
 }
 $profile = @simplexml_load_file("$root/ca_profile.xml");

@@ -185,6 +185,8 @@ $lc = $d['live_check'];
 check(($lc['status'] ?? null) === 'done' && ($lc['samples'] ?? null) === 2 && ($lc['connections'] ?? null) === $connections && ($lc['unix_listeners'] ?? null) === 1,
     "$connections distinct connections in 2 checks (not twice as many sightings), 1 Unix socket", json_encode($lc));
 check(evidenceHas($d, 'app', 'db', 'via container IP', false, 'observed'), 'app -> db observed via container IP');
+check(evidenceHas($d, 'app', 'db', '172.20.0.2:5432 via container IP (seen in 2 of 2 checks)'),
+    'two pooled sockets to one address count once per check (not "4 of 2")');
 check(evidenceHas($d, 'app', 'db', 'Unix socket /mnt/user/appdata/pgsock/.s.PGSQL.5432', false, 'likely'), 'app -> db likely via the Unix socket in a shared folder');
 check(evidenceHas($d, 'db', 'cache', 'seen in 2 of 2 checks'), 'db -> cache found through the worker\'s cgroup');
 check(evidenceHas($d, 'cache', 'db', 'via container IP'), 'cache -> db found through a child process whose name contains ") "');

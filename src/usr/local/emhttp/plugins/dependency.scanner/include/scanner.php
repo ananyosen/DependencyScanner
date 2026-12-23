@@ -630,7 +630,9 @@ final class Scanner {
         $ipNs = [];   // container IP => its namespace
         foreach ($this->ipOwner as $ip => $name) if (isset($nsOf[$name])) $ipNs[$ip] = $nsOf[$name];
 
-        // Outgoing established connections: who is on the other end.
+        // Outgoing established connections: who is on the other end. An app with a connection pool holds several
+        // sockets to the same address; they count as one connection, seen once per check.
+        $seenNow = [];
         foreach ($tables as $ns => $rows) {
             foreach ($rows as $row) {
                 if ($row['state'] !== TCP_ESTABLISHED || !isset($inodeOwner[$row['inode']])) continue;
@@ -641,9 +643,10 @@ final class Scanner {
                 $detail = "{$row['rip']}:{$row['rport']} via $how";
                 $key = "$from\0$to\0$detail";
                 $connections[$key] ??= ['from' => $from, 'to' => $to, 'detail' => $detail, 'checks' => 0];
-                $connections[$key]['checks']++;
+                $seenNow[$key] = true;
             }
         }
+        foreach ($seenNow as $key => $_) $connections[$key]['checks']++;
 
         // Unix sockets a container listens on, as host paths (reachable by others through a shared folder).
         // /proc/net/unix: "Num RefCount Protocol Flags Type St Inode Path"
