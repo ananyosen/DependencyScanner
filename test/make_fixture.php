@@ -43,7 +43,8 @@ $all = [
         'DB_URL=postgresql://immich:sup3rs3cret@immich_postgres:5432/immich',
         'ConnectionStrings__Default=Host=immich_postgres;Port=5432;Password=connpw1',      // secret inside a value
         'REDIS_URL=redis://default:p@ss@w0rd9@immich_redis:6379',                           // '@' inside a URL password
-        'DATABASE_URL=postgres://app:Ab/cd+Ef==@immich_postgres:5432/app'],                 // '/' inside a URL password
+        'DATABASE_URL=postgres://app:Ab/cd+Ef==@immich_postgres:5432/app',                  // '/' inside a URL password
+        'ConnectionStrings__Redis=immich_redis:6379,password=pw@tail16,ssl=False'],         // host:port, then a password holding '@'
         'cmd' => ['start.sh', '--redis-password', 'pw10@immich_redis']]),                  // secret in the argument after its flag
     c('immich_postgres', ['nets' => ['immich' => ['ip' => '172.20.0.2']]]),
     c('immich_redis', ['nets' => ['immich' => ['ip' => '172.20.0.3']]]),
