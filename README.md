@@ -105,8 +105,12 @@ Like every Unraid plugin, it runs as root, so here is exactly what it does:
   the page loads, and every value shown on the page is escaped, since it comes from container images.
 - **Secrets:** the scanner masks the passwords, tokens and keys it recognises: values of secret-looking
   names (`DB_PASSWORD`, `API_KEY`, ...), credentials in URLs, flags such as `-p` or `--requirepass`, and
-  Bearer/Token headers. A secret in a format it doesn't recognise is shown as is, though only to a
-  logged-in admin. There is no option to turn masking off.
+  Bearer/Token headers. There is no option to turn masking off.
+
+  Not every secret is masked: one in a format it doesn't recognise is shown as is, though only to a
+  logged-in admin. Check the output before you share it, for example the Download JSON file or a
+  screenshot. I add formats as they're found; if you see an unmasked secret, please
+  [open an issue](https://github.com/ananyosen/DependencyScanner/issues) with the format, not the secret.
 - **Checked on every push:** `test/run_tests.php` reads the PHP tokens to confirm that the scanner's
   only command calls are those three, that `scan.php`'s only one is that `proc_open`, and that neither
   calls any function on a list of file-write, command and network functions. `scan.php` also starts

@@ -128,6 +128,28 @@ check(evidenceHas($d, 'immich_server', 'immich_postgres', 'postgres://app:***@im
 // A user:PW@host pattern must not consume the "password=" that masks it: that would show the part after the last '@'.
 check(evidenceHas($d, 'immich_server', 'immich_redis', 'ConnectionStrings__Redis=immich_redis:6379,password=***,ssl=False'),
     'a password containing @ after host:port is masked whole');
+// Common formats masked today: each has a case, so a change to maskLine can't unmask one unnoticed.
+foreach ([
+    ['immich_server', 'immich_redis', 'env CACHE_URL=redis://:***@immich_redis:6379/0'],
+    ['immich_server', 'immich_redis', 'env HTTP_PROXY=http://vpnuser:***@immich_redis:8888'],
+    ['immich_server', 'immich_postgres', 'env MONGO_URL=mongodb://root:***@immich_postgres:27017,immich_redis:27017/app?authSource=admin'],
+    ['immich_server', 'immich_redis', 'env MONGO_URL=mongodb://root:***@immich_postgres:27017,immich_redis:27017/app?authSource=admin'],
+    ['immich_server', 'immich_postgres', 'env SQL_CONNECTION=Server=immich_postgres,1433;User Id=sa;Pwd=***;'],
+    ['immich_server', 'immich_postgres', 'env PG_DSN=host=immich_postgres port=5432 user=immich password=*** dbname=immich'],
+    ['immich_server', 'immich_postgres', 'env DB_CONFIG={"host":"immich_postgres","user":"immich","password":***}'],
+    ['immich_server', 'immich_postgres', 'command arg app --db-password=*** --db-host immich_postgres'],
+    ['immich_server', 'immich_redis', 'command arg redis-cli -h immich_redis --pass *** ping'],
+    ['immich_server', 'immich_postgres', 'command arg MYSQL_PWD=*** mysqladmin ping -h immich_postgres'],
+    ['immich_server', 'immich_machine_learning', 'command arg wget -q --http-user=u --http-password=*** http://immich_machine_learning:3003'],
+    ['immich_server', 'immich_machine_learning', 'command arg curl -fs -H "Authorization: Basic ***" http://immich_machine_learning:3003'],
+    ['immich_server', 'immich_postgres', 'command arg mysql -h immich_postgres -P 3306 -uimmich -p*** -e "select 1"'],
+    ['immich_server', 'immich_postgres', 'healthcheck PGPASSWORD=*** pg_isready -h immich_postgres -U immich'],
+    ['nextcloud', 'redis', "connections.yml:1  redis: { host: 'redis', password: *** }"],
+    ['nextcloud', 'redis', 'connections.yml:2  url: redis://u:***@redis:6379/0'],
+    ['nextcloud', 'redis', 'connections.json:1  {"host": "redis", "password": ***}'],
+    ['nextcloud', 'redis', 'web.config:1  <add name="Default" connectionString="Server=redis;Password=***;" />'],
+    ['nextcloud', 'redis', 'web.config:2  <Server host="redis" password=***/>'],
+] as [$from, $to, $text]) check(evidenceHas($d, $from, $to, $text), "masked: $text");
 check(evidenceHas($d, 'immich_server', 'immich_redis', 'command arg ***'), 'the argument after --redis-password is masked');
 check(evidenceHas($d, 'nextcloud', 'redis', "mysqladmin ping -h 192.168.1.10 -p*** && mysql -h 192.168.1.10 -p*** -e 'select 1' && redis-cli -h redis -p6379 ping"),
     '-p passwords starting with a digit or quoted are masked, -p6379 (a port) is not');
@@ -147,7 +169,9 @@ check($root || (count($d['deep_scan']['unreadable'] ?? []) === 1 && str_ends_wit
 check(in_array('2048', array_column($d['containers'], 'name'), true), 'an all-digit container name stays a string in JSON');
 check(array_column(array_filter($d['containers'], fn($c) => !$c['running']), 'name') === ['sonarr'], 'JSON marks sonarr as stopped');
 $leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678',
-    'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99', 'tail16'],
+    'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99', 'tail16',
+    'rpw1', 'pxpw2', 'mgpw3', 'mspw5', 'lp pw6', 'jspw12', 'dbpw18', 'rpw19', 'mypw23', 'wgpw24', 'dXNlcjpwYXNzd29yZA', 'mypw15', 'pgpw22',
+    'cfpw26', 'cfpw27', 'cfpw28', 'cfpw30', 'cfpw31'],
     fn($s) => str_contains($json, $s));
 check(!$leaks, 'no secrets in the output', implode(', ', $leaks));
 

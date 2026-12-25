@@ -44,8 +44,24 @@ $all = [
         'ConnectionStrings__Default=Host=immich_postgres;Port=5432;Password=connpw1',      // secret inside a value
         'REDIS_URL=redis://default:p@ss@w0rd9@immich_redis:6379',                           // '@' inside a URL password
         'DATABASE_URL=postgres://app:Ab/cd+Ef==@immich_postgres:5432/app',                  // '/' inside a URL password
-        'ConnectionStrings__Redis=immich_redis:6379,password=pw@tail16,ssl=False'],         // host:port, then a password holding '@'
-        'cmd' => ['start.sh', '--redis-password', 'pw10@immich_redis']]),                  // secret in the argument after its flag
+        'ConnectionStrings__Redis=immich_redis:6379,password=pw@tail16,ssl=False',          // host:port, then a password holding '@'
+        // More common formats, masked today. Keys are not secret-looking, so maskLine decides; hosts are
+        // only immich_* containers (other names here would add edges).
+        'CACHE_URL=redis://:rpw1@immich_redis:6379/0',                                      // URL with a password and no user
+        'HTTP_PROXY=http://vpnuser:pxpw2@immich_redis:8888',                                // proxy URL with credentials
+        'MONGO_URL=mongodb://root:mgpw3@immich_postgres:27017,immich_redis:27017/app?authSource=admin',   // several hosts
+        'SQL_CONNECTION=Server=immich_postgres,1433;User Id=sa;Pwd=mspw5;',                 // ADO.NET Pwd=
+        "PG_DSN=host=immich_postgres port=5432 user=immich password='lp pw6' dbname=immich", // libpq keywords, quoted password
+        'DB_CONFIG={"host":"immich_postgres","user":"immich","password":"jspw12"}'],          // JSON in one variable
+        // Each argument is matched and shown on its own, like a healthcheck string, so these stand in for sh -c scripts.
+        'cmd' => ['start.sh', '--redis-password', 'pw10@immich_redis',                     // secret in the argument after its flag
+            'app --db-password=dbpw18 --db-host immich_postgres',
+            'redis-cli -h immich_redis --pass rpw19 ping',
+            'MYSQL_PWD=mypw23 mysqladmin ping -h immich_postgres',
+            'wget -q --http-user=u --http-password=wgpw24 http://immich_machine_learning:3003',
+            'curl -fs -H "Authorization: Basic dXNlcjpwYXNzd29yZA==" http://immich_machine_learning:3003',
+            'mysql -h immich_postgres -P 3306 -uimmich -pmypw15 -e "select 1"'],              // -P 3306 is a port and stays
+        'health' => ['CMD-SHELL', 'PGPASSWORD=pgpw22 pg_isready -h immich_postgres -U immich']]),
     c('immich_postgres', ['nets' => ['immich' => ['ip' => '172.20.0.2']]]),
     c('immich_redis', ['nets' => ['immich' => ['ip' => '172.20.0.3']]]),
     c('immich_machine_learning', ['nets' => ['immich' => ['ip' => '172.20.0.4']]]),
@@ -131,6 +147,14 @@ PHP);
 // XML forms: an element and a key/value attribute pair.
 conf('nextcloud/www/nextcloud/config/cache.config',
     "<Redis><Host>redis</Host><Password>xmlpw12</Password></Redis>\n<add key=\"RedisPassword\" value=\"attr pw13\" host=\"redis\"/>\n");
+// One-line formats that hold a host and a password, masked today.
+conf('nextcloud/www/nextcloud/config/connections.yml', "redis: { host: 'redis', password: 'cfpw26' }\nurl: redis://u:cfpw27@redis:6379/0\n");
+conf('nextcloud/www/nextcloud/config/connections.json', "{\"host\": \"redis\", \"password\": \"cfpw30\"}\n");
+conf('nextcloud/www/nextcloud/config/web.config', <<<'XML'
+<add name="Default" connectionString="Server=redis;Password=cfpw28;" />
+<Server host="redis" password="cfpw31"/>
+
+XML);
 conf('nextcloud/log/nextcloud.log', "connect to postgres failed\n", false);
 conf('sonarr/config.xml', "<Config>\n  <Port>8989</Port>\n  <PostgresHost></PostgresHost>\n</Config>\n");
 conf('sonarr/Backups/old.xml', "<Host>immich_postgres</Host>\n", false);
