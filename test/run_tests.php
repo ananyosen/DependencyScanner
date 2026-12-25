@@ -125,6 +125,8 @@ check(evidenceHas($d, 'tautulli', 'plex', 'port 32400 published by plex'), 'taut
 check(evidenceHas($d, 'homeassistant', 'mosquitto', 'localhost on a host-network container + port 1883'), 'homeassistant -> mosquitto via localhost + MQTT_PORT');
 check(evidenceHas($d, 'immich_server', 'immich_redis', 'redis://default:***@immich_redis:6379'), 'a URL password containing @ is masked whole');
 check(evidenceHas($d, 'immich_server', 'immich_postgres', 'postgres://app:***@immich_postgres:5432/app'), 'a URL password containing / is masked whole');
+check(evidenceHas($d, 'immich_server', 'immich_redis', 'CACHE_DSN=default:***@immich_redis:6379'), 'a password in user:PW@host without a scheme is masked');
+check(evidenceHas($d, 'immich_server', 'immich_postgres', 'MIGRATE_DSN=app:***@tcp(immich_postgres:5432)/immich'), 'a password in user:PW@tcp(host:port) is masked');
 check(evidenceHas($d, 'immich_server', 'immich_redis', 'command arg ***'), 'the argument after --redis-password is masked');
 check(evidenceHas($d, 'nextcloud', 'redis', "mysqladmin ping -h 192.168.1.10 -p*** && mysql -h 192.168.1.10 -p*** -e 'select 1' && redis-cli -h redis -p6379 ping"),
     '-p passwords starting with a digit or quoted are masked, -p6379 (a port) is not');
@@ -144,7 +146,7 @@ check($root || (count($d['deep_scan']['unreadable'] ?? []) === 1 && str_ends_wit
 check(in_array('2048', array_column($d['containers'], 'name'), true), 'an all-digit container name stays a string in JSON');
 check(array_column(array_filter($d['containers'], fn($c) => !$c['running']), 'name') === ['sonarr'], 'JSON marks sonarr as stopped');
 $leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678',
-    'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99'],
+    'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99', 'dsnpw14', 'pw@15'],
     fn($s) => str_contains($json, $s));
 check(!$leaks, 'no secrets in the output', implode(', ', $leaks));
 
