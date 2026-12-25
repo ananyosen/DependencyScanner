@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Community Applications template. PluginURL and Support must match pluginURL and support in dependency.scanner.plg
-     (test/check_plg.php checks this). -->
+<!-- Community Applications template. PluginURL, PluginAuthor, Support and MinVer must match pluginURL, author,
+     support and min in dependency.scanner.plg (test/check_plg.php checks this). -->
 <Plugin>
   <Name>Dependency Scanner</Name>
   <PluginURL>https://github.com/ananyosen/DependencyScanner/releases/latest/download/dependency.scanner.plg</PluginURL>
+  <PluginAuthor>ananyosen</PluginAuthor>
   <Support>https://github.com/ananyosen/DependencyScanner/issues</Support>
   <Project>https://github.com/ananyosen/DependencyScanner</Project>
   <Icon>https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/icon.svg</Icon>

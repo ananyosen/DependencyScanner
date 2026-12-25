@@ -28,6 +28,7 @@ if ($ca === false) {
 } else {
     if (trim((string) $ca->PluginURL) !== (string) $a['pluginURL']) $err("CA template PluginURL '{$ca->PluginURL}' differs from the .plg pluginURL");
     if (trim((string) $ca->Support) !== (string) $a['support']) $err("CA template Support '{$ca->Support}' differs from the .plg support");
+    if (trim((string) $ca->PluginAuthor) !== (string) $a['author']) $err("CA template PluginAuthor '{$ca->PluginAuthor}' differs from the .plg author");
     if (trim((string) $ca->MinVer) !== (string) $a['min']) $err("CA template MinVer '{$ca->MinVer}' differs from the .plg min");
     $raw = 'https://raw.githubusercontent.com/ananyosen/DependencyScanner/main/';
     foreach (['Icon' => $ca->Icon, 'Screenshot' => $ca->Screenshot] as $tag => $url) {
