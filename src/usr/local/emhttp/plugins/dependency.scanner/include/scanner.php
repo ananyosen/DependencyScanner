@@ -479,6 +479,7 @@ final class Scanner {
         $quoted = '([\'"])(?:(?!\2).)*\2';           // a quoted value, which may hold spaces, ; , & or @ (always group 2)
         return preg_replace([
             '#(://[^:/@\s]*:)\S+?@(?=[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',                          // scheme://user:PW@host (PW may hold @ / ? #)
+            '#((?:^|[\s\'"=,;(\[{>])[^\s:/@\'"=,;()\[\]{}<>]*:)(?!/|sha256:)[^\s\'"]+@(?=[A-Za-z0-9\[(])#', // user:PW@host, user:PW@tcp(host:port): no scheme
             '/(' . $key . '[\'"]?\s*(?:=>|=|:|,)\s*)' . $quoted . '/i',                       // password = 'PW', define('AUTH_SALT', 'PW')
             '/(' . $key . '[\'"]?\s*(?:=>|=|:)\s*)(?![>\'"]|\*\*\*)[^\s;,&<\'"]+/i',          // password=PW (not one already masked)
             '/(<[\w.:-]*' . $key . '>)[^<]+/i',                                                // <Password>PW</Password>, <DbPassword>
@@ -486,7 +487,7 @@ final class Scanner {
             '/((?:^|\s)(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=))(?:' . $quoted . '|[^\s\'"]+)/', // curl -u U:PW, redis-cli -a PW
             '/((?:^|\s)-p)(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/',                   // mysql -pPW, -p'PW' (not ports: -p6379)
             '/\b((?:basic|bearer|token)\s+)[A-Za-z0-9+\/=._~-]{8,}/i',                         // Authorization: Bearer/Token TOKEN
-        ], ['$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***'], $line);
+        ], ['$1***@', '$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***'], $line);
     }
 
     // ---------- shared folders ----------
