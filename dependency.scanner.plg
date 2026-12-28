@@ -14,7 +14,7 @@
 ]>
 <!-- A template: build.sh writes version, sha256 and the changelog entry into the copy attached to each release. -->
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;"
-        support="https://github.com/&repo;/issues" icon="sitemap" min="6.12.0">
+        support="https://forums.unraid.net/topic/201750-plugin-dependency-scanner-which-docker-containers-depend-on-which/" icon="sitemap" min="6.12.0">
 
 <CHANGES>
 ##&name;

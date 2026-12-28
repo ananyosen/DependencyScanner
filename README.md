@@ -86,6 +86,11 @@ file formats one by one, so it misses or guesses:
 
 So treat an empty result as "nothing found", not "nothing depends on it".
 
+## Support
+
+Questions and help: the [support thread](https://forums.unraid.net/topic/201750-plugin-dependency-scanner-which-docker-containers-depend-on-which/)
+on the Unraid forums. Bugs and missed dependencies: [GitHub issues](https://github.com/ananyosen/DependencyScanner/issues).
+
 ## Security
 
 Like every Unraid plugin, it runs as root, so here is exactly what it does:
