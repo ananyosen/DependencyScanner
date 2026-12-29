@@ -486,7 +486,9 @@ final class Scanner {
             '/((?:^|\s)(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=))(?:' . $quoted . '|[^\s\'"]+)/', // curl -u U:PW, redis-cli -a PW
             '/((?:^|\s)-p)(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/',                   // mysql -pPW, -p'PW' (not ports: -p6379)
             '/\b((?:basic|bearer|token)\s+)[A-Za-z0-9+\/=._~-]{8,}/i',                         // Authorization: Bearer/Token TOKEN
-        ], ['$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***'], $line);
+            // Last, so that host:port,password=PW is masked by the rule above and not cut at an '@' inside PW.
+            '#((?:^|[\s\'"=,;(\[{>])[^\s:/@\'"=,;()\[\]{}<>]*:)(?!/|sha256:)[^\s\'"]+@(?=[A-Za-z0-9\[(])#', // user:PW@host, user:PW@tcp(host:port): no scheme
+        ], ['$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***@'], $line);
     }
 
     // ---------- shared folders ----------

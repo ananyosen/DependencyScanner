@@ -44,6 +44,8 @@ $all = [
         'ConnectionStrings__Default=Host=immich_postgres;Port=5432;Password=connpw1',      // secret inside a value
         'REDIS_URL=redis://default:p@ss@w0rd9@immich_redis:6379',                           // '@' inside a URL password
         'DATABASE_URL=postgres://app:Ab/cd+Ef==@immich_postgres:5432/app',                  // '/' inside a URL password
+        'CACHE_DSN=default:dsnpw14@immich_redis:6379',                                      // user:PW@host without a scheme
+        'MIGRATE_DSN=app:dsn/pw@15@tcp(immich_postgres:5432)/immich',                        // Go MySQL driver style
         'ConnectionStrings__Redis=immich_redis:6379,password=pw@tail16,ssl=False',          // host:port, then a password holding '@'
         // More common formats, masked today. Keys are not secret-looking, so maskLine decides; hosts are
         // only immich_* containers (other names here would add edges).
