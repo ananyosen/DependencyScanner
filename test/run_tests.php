@@ -141,6 +141,15 @@ foreach ([
     ['immich_server', 'immich_postgres', 'env DB_CONFIG={"host":"immich_postgres","user":"immich","password":***}'],
     ['immich_server', 'immich_postgres', 'command arg app --db-password=*** --db-host immich_postgres'],
     ['immich_server', 'immich_redis', 'command arg redis-cli -h immich_redis --pass *** ping'],
+    ['immich_server', 'immich_postgres', 'command arg mongosh --host immich_postgres -u *** -p ***'],
+    ['immich_server', 'immich_redis', 'command arg mosquitto_sub -h immich_redis -p 1883 -u *** -P *** -t up'],
+    ['immich_server', 'immich_redis', 'command arg app --redis-password *** --redis-host immich_redis'],
+    ['immich_server', 'immich_machine_learning', 'command arg curl -u*** http://immich_machine_learning:3003'],
+    ['immich_server', 'immich_redis', 'command arg redis-cli -h immich_redis --passwd *** ping'],
+    ['immich_server', 'immich_redis', 'command arg app --token *** --redis-host immich_redis'],
+    ['immich_server', 'immich_postgres', 'command arg mkdir -p /data/up && psql --no-password -h immich_postgres'],
+    ['immich_server', 'immich_postgres', 'command arg until pg_isready -h immich_postgres -p 5432; do sleep 1; done'],
+    ['immich_server', 'immich_postgres', 'command arg sh -c "pg_isready -h immich_postgres -p 5432"'],
     ['immich_server', 'immich_postgres', 'command arg MYSQL_PWD=*** mysqladmin ping -h immich_postgres'],
     ['immich_server', 'immich_machine_learning', 'command arg wget -q --http-user=u --http-password=*** http://immich_machine_learning:3003'],
     ['immich_server', 'immich_machine_learning', 'command arg curl -fs -H "Authorization: Basic ***" http://immich_machine_learning:3003'],
@@ -171,6 +180,7 @@ check($root || (count($d['deep_scan']['unreadable'] ?? []) === 1 && str_ends_wit
 check(in_array('2048', array_column($d['containers'], 'name'), true), 'an all-digit container name stays a string in JSON');
 check(array_column(array_filter($d['containers'], fn($c) => !$c['running']), 'name') === ['sonarr'], 'JSON marks sonarr as stopped');
 $leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678',
+    'mgpw32', 'mqpw33', 'rpw34', 'cupw35', 'rpw36', 'tk37', 'pw38',
     'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99', 'tail16',
     'rpw1', 'pxpw2', 'mgpw3', 'mspw5', 'lp pw6', 'jspw12', 'dbpw18', 'rpw19', 'mypw23', 'wgpw24', 'dXNlcjpwYXNzd29yZA', 'mypw15', 'pgpw22',
     'cfpw26', 'cfpw27', 'cfpw28', 'cfpw30', 'cfpw31', 'dsnpw14', 'pw@15'],

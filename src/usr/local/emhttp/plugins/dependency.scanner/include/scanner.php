@@ -355,7 +355,7 @@ final class Scanner {
             $previous = '';
             foreach ($c['cmd'] as $arg) {
                 $arg = (string) $arg;
-                $shown = preg_match(SECRET_FLAG, $previous) ? '***' : self::maskLine($arg);   // --requirepass PW
+                $shown = preg_match(SECRET_FLAG, $previous) || in_array($previous, ['-p', '-P'], true) ? '***' : self::maskLine($arg);   // --requirepass PW
                 $this->matchText($from, '', $arg, 'command', "command arg $shown", (bool) preg_match(HOSTISH, $arg));
                 $previous = $arg;
             }
@@ -477,7 +477,7 @@ final class Scanner {
     private static function maskLine(string $line): string {
         $key = '(?:' . SECRET_WORDS . ')[\w.-]*';   // a secret-looking name, e.g. DB_PASSWORD, ApiKey, AUTH_SALT
         $quoted = '([\'"])(?:(?!\2).)*\2';           // a quoted value, which may hold spaces, ; , & or @ (always group 2)
-        return preg_replace([
+        $line = preg_replace([
             '#(://[^:/@\s]*:)\S+?@(?=[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',                          // scheme://user:PW@host (PW may hold @ / ? #)
             '/(' . $key . '[\'"]?\s*(?:=>|=|:|,)\s*)' . $quoted . '/i',                       // password = 'PW', define('AUTH_SALT', 'PW')
             '/(' . $key . '[\'"]?\s*(?:=>|=|:)\s*)(?![>\'"]|\*\*\*)[^\s;,&<\'"]+/i',          // password=PW (not one already masked)
@@ -489,6 +489,12 @@ final class Scanner {
             // Last, so that host:port,password=PW is masked by the rule above and not cut at an '@' inside PW.
             '#((?:^|[\s\'"=,;(\[{>])[^\s:/@\'"=,;()\[\]{}<>]*:)(?!/|sha256:)[^\s\'"]+@(?=[A-Za-z0-9\[(])#', // user:PW@host, user:PW@tcp(host:port): no scheme
         ], ['$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***@'], $line);
+        // Formats added later run on the result, so they cannot change what the rules above mask.
+        return preg_replace([
+            '/((?:^|\s)--(?i:[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)\s+(?!-))(?:' . $quoted . '|[^\s\'"]+)/', // --redis-password PW, --token PW (not --no-password -h)
+            '/((?:^|\s)-[A-Za-z]*u(?=[\'"]|[^\s\'":=]*:))(?:' . $quoted . '|[^\s\'"]+)/',      // curl -uU:PW (not mysql -uUSER)
+            '/((?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+[;|&)\]},`\'"]*(?:\s|$))[^\s\'"]\S*)/', // mongosh -p PW, mosquitto_sub -P PW (not ports: -P 3306)
+        ], '$1***', $line);
     }
 
     // ---------- shared folders ----------
