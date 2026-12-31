@@ -157,6 +157,11 @@ foreach ([
     ['immich_server', 'immich_postgres', 'command arg sh -c "pg_isready -h immich_postgres -p 5432"'],
     ['immich_server', 'immich_postgres', 'command arg MYSQL_PWD=*** mysqladmin ping -h immich_postgres'],
     ['immich_server', 'immich_machine_learning', 'command arg wget -q --http-user=u --http-password=*** http://immich_machine_learning:3003'],
+    ['immich_server', 'immich_machine_learning', "command arg curl -fs -H 'Cookie: ***' http://immich_machine_learning:3003"],
+    ['immich_server', 'immich_machine_learning', 'command arg curl -fs -H Cookie: *** http://immich_machine_learning:3003/up'],
+    ['immich_server', 'immich_machine_learning', "command arg curl -fs -H 'Cookie: ***' http://immich_machine_learning:3003/q"],
+    ['immich_server', 'immich_machine_learning', 'command arg curl -fs -H "Cookie: ***" http://immich_machine_learning:3003/e'],
+    ['immich_server', 'immich_machine_learning', "command arg curl -fs -H 'Cookie: ***' http://immich_machine_learning:3003/f"],
     ['immich_server', 'immich_machine_learning', 'command arg curl -fs -H "Authorization: Basic ***" http://immich_machine_learning:3003'],
     ['immich_server', 'immich_postgres', 'command arg mysql -h immich_postgres -P 3306 -uimmich -p*** -e "select 1"'],
     ['immich_server', 'immich_postgres', 'healthcheck PGPASSWORD=*** pg_isready -h immich_postgres -U immich'],
@@ -189,6 +194,7 @@ $leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'c
     'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99', 'tail16',
     'gittk40', 'gittk41', 'qkpw42', 'qapw43',
     'rpw1', 'pxpw2', 'mgpw3', 'mspw5', 'lp pw6', 'jspw12', 'dbpw18', 'rpw19', 'mypw23', 'wgpw24', 'dXNlcjpwYXNzd29yZA', 'mypw15', 'pgpw22',
+    'ckpw50', 'ckpw51', 'ckpw52', 'ckpw53', 'ckpw54', 'ckpw55', 'ckpw56', 'ckpw57',
     'cfpw26', 'cfpw27', 'cfpw28', 'cfpw30', 'cfpw31', 'dsnpw14', 'pw@15'],
     fn($s) => str_contains($json, $s));
 check(!$leaks, 'no secrets in the output', implode(', ', $leaks));
