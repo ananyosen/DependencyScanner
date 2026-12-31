@@ -148,6 +148,8 @@ foreach ([
     ['immich_server', 'immich_redis', 'command arg redis-cli -h immich_redis --passwd *** ping'],
     ['immich_server', 'immich_redis', 'command arg app --token *** --redis-host immich_redis'],
     ['immich_server', 'immich_postgres', 'command arg mkdir -p /data/up && psql --no-password -h immich_postgres'],
+    ['immich_server', 'immich_postgres', 'command arg until pg_isready -h immich_postgres -p 5432; do sleep 1; done'],
+    ['immich_server', 'immich_postgres', 'command arg sh -c "pg_isready -h immich_postgres -p 5432"'],
     ['immich_server', 'immich_postgres', 'command arg MYSQL_PWD=*** mysqladmin ping -h immich_postgres'],
     ['immich_server', 'immich_machine_learning', 'command arg wget -q --http-user=u --http-password=*** http://immich_machine_learning:3003'],
     ['immich_server', 'immich_machine_learning', 'command arg curl -fs -H "Authorization: Basic ***" http://immich_machine_learning:3003'],

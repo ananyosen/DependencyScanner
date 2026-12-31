@@ -493,7 +493,7 @@ final class Scanner {
         return preg_replace([
             '/((?:^|\s)--(?i:[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)\s+(?!-))(?:' . $quoted . '|[^\s\'"]+)/', // --redis-password PW, --token PW (not --no-password -h)
             '/((?:^|\s)-[A-Za-z]*u(?=[\'"]|[^\s\'":=]*:))(?:' . $quoted . '|[^\s\'"]+)/',      // curl -uU:PW (not mysql -uUSER)
-            '/((?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/', // mongosh -p PW, mosquitto_sub -P PW (not ports: -P 3306)
+            '/((?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+[;|&)\]},`\'"]*(?:\s|$))[^\s\'"]\S*)/', // mongosh -p PW, mosquitto_sub -P PW (not ports: -P 3306)
         ], '$1***', $line);
     }
 

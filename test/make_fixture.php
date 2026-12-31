@@ -66,6 +66,8 @@ $all = [
             'redis-cli -h immich_redis --passwd rpw36 ping',
             'app --token tk37 --redis-host immich_redis',                                      // shorter than 8 characters
             'mkdir -p /data/up && psql --no-password -h immich_postgres',                      // no secret: stays as it is
+            'until pg_isready -h immich_postgres -p 5432; do sleep 1; done',                   // ports before punctuation stay too
+            'sh -c "pg_isready -h immich_postgres -p 5432"',
             '-p', 'pw38@immich_redis',                                                         // -p and its value as two arguments
             'MYSQL_PWD=mypw23 mysqladmin ping -h immich_postgres',
             'wget -q --http-user=u --http-password=wgpw24 http://immich_machine_learning:3003',
