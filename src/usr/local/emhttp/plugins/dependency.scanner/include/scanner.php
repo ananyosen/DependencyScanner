@@ -477,6 +477,7 @@ final class Scanner {
     private static function maskLine(string $line): string {
         $key = '(?:' . SECRET_WORDS . ')[\w.-]*';   // a secret-looking name, e.g. DB_PASSWORD, ApiKey, AUTH_SALT
         $quoted = '([\'"])(?:(?!\2).)*\2';           // a quoted value, which may hold spaces, ; , & or @ (always group 2)
+        $pair = '[^\s;\'"=]+=(?:\\\\"[^"\\\\]*\\\\"|"[^"]*"|[^\s;\'"]*)';   // one cookie: a=PW, a="PW", a=\"PW\"
         $line = preg_replace([
             '#(://[^:/@\s]*:)\S+?@(?=[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',                          // scheme://user:PW@host (PW may hold @ / ? #)
             '/(' . $key . '[\'"]?\s*(?:=>|=|:|,)\s*)' . $quoted . '/i',                       // password = 'PW', define('AUTH_SALT', 'PW')
@@ -496,6 +497,8 @@ final class Scanner {
             '/((?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+[;|&)\]},`\'"]*(?:\s|$))[^\s\'"]\S*)/', // mongosh -p PW, mosquitto_sub -P PW (not ports: -P 3306)
             '#(https?://(?=[^\s:/?\#@\'"]+:?@))\S+?(?=@[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',        // https://TOKEN@host
             '/((?:[?&]|&amp;)(?:key|auth)=)(?!\*\*\*)[^\s;,&<\'"]+/i',                         // ?key=PW, &auth=PW
+            '/(\bcookie[\'"]?\s*:\s*[\'"]?)(?:[^\s;\'"=]+\s*;\s*)*' . $pair                    // Cookie: session=PW; flag; other="PW"
+                . '(?:(?:\s*;)+\s*(?:' . $pair . '|[^\s;\'"=]+(?=\s*(?:[;\'"]|$))))*/i',
         ], '$1***', $line);
     }
 

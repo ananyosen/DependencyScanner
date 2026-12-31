@@ -76,6 +76,11 @@ $all = [
             '-p', 'pw38@immich_redis',                                                         // -p and its value as two arguments
             'MYSQL_PWD=mypw23 mysqladmin ping -h immich_postgres',
             'wget -q --http-user=u --http-password=wgpw24 http://immich_machine_learning:3003',
+            "curl -fs -H 'Cookie: session=ckpw50; sid=ckpw51==' http://immich_machine_learning:3003",
+            'curl -fs -H Cookie: session=ckpw52 http://immich_machine_learning:3003/up',       // CMD form: joined without quotes
+            "curl -fs -H 'Cookie: sid=\"ckpw53\"; other=ckpw54' http://immich_machine_learning:3003/q",  // quoted value
+            'curl -fs -H "Cookie: sid=\"ckpw55\"; other=ckpw56" http://immich_machine_learning:3003/e',  // with escaped quotes
+            "curl -fs -H 'Cookie: a=1; flag; sid=ckpw57' http://immich_machine_learning:3003/f",         // an item without '='
             'curl -fs -H "Authorization: Basic dXNlcjpwYXNzd29yZA==" http://immich_machine_learning:3003',
             'mysql -h immich_postgres -P 3306 -uimmich -pmypw15 -e "select 1"'],              // -P 3306 is a port and stays
         'health' => ['CMD-SHELL', 'PGPASSWORD=pgpw22 pg_isready -h immich_postgres -U immich']]),

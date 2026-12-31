@@ -110,7 +110,7 @@ Like every Unraid plugin, it runs as root, so here is exactly what it does:
   the page loads, and every value shown on the page is escaped, since it comes from container images.
 - **Secrets:** the scanner masks the passwords, tokens and keys it recognises: values of secret-looking
   names (`DB_PASSWORD`, `API_KEY`, ...), credentials in URLs, flags such as `-p` or `--requirepass`, and
-  Bearer/Token headers. There is no option to turn masking off.
+  Bearer/Token and Cookie headers. There is no option to turn masking off.
 
   Not every secret is masked: one in a format it doesn't recognise is shown as is, though only to a
   logged-in admin. Check the output before you share it, for example the Download JSON file or a
