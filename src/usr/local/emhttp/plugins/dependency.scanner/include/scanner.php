@@ -36,7 +36,7 @@ const SECRETISH = '/(PASS|PWD|SECRET|TOKEN|API[_-]?KEY|PRIVATE|CREDENTIAL|AUTH|S
 // Names that mark the value after them as a secret inside a line.
 const SECRET_WORDS = 'pass(?:word|wd|phrase)?(?![a-z])|pwd|secret|token|api[_-]?key|salt|private_?key|auth_?key|nonce_?key|logged_in_key|credential';
 // A flag whose next command-line argument is the secret, e.g. redis-server --requirepass PW.
-const SECRET_FLAG = '/^(?:-a|-u|-p|--user|--auth|--[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)$/i';
+const SECRET_FLAG = '/^(?:-a|-u|--user|--auth|--[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)$/i';
 // Labels that never describe dependencies (Unraid UI metadata, image metadata).
 const LABEL_SKIP = '/^(net\.unraid\.docker\.|org\.opencontainers\.|org\.label-schema\.|maintainer$|build_version$|com\.docker\.compose\.(config-hash|container-number|oneoff|version|image|project\.config_files|project\.working_dir|replace))/';
 // Mounts that every container has or that say nothing about other containers.
@@ -355,7 +355,7 @@ final class Scanner {
             $previous = '';
             foreach ($c['cmd'] as $arg) {
                 $arg = (string) $arg;
-                $shown = preg_match(SECRET_FLAG, $previous) ? '***' : self::maskLine($arg);   // --requirepass PW
+                $shown = preg_match(SECRET_FLAG, $previous) || in_array($previous, ['-p', '-P'], true) ? '***' : self::maskLine($arg);   // --requirepass PW
                 $this->matchText($from, '', $arg, 'command', "command arg $shown", (bool) preg_match(HOSTISH, $arg));
                 $previous = $arg;
             }
@@ -477,20 +477,24 @@ final class Scanner {
     private static function maskLine(string $line): string {
         $key = '(?:' . SECRET_WORDS . ')[\w.-]*';   // a secret-looking name, e.g. DB_PASSWORD, ApiKey, AUTH_SALT
         $quoted = '([\'"])(?:(?!\2).)*\2';           // a quoted value, which may hold spaces, ; , & or @ (always group 2)
-        return preg_replace([
+        $line = preg_replace([
             '#(://[^:/@\s]*:)\S+?@(?=[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',                          // scheme://user:PW@host (PW may hold @ / ? #)
             '/(' . $key . '[\'"]?\s*(?:=>|=|:|,)\s*)' . $quoted . '/i',                       // password = 'PW', define('AUTH_SALT', 'PW')
             '/(' . $key . '[\'"]?\s*(?:=>|=|:)\s*)(?![>\'"]|\*\*\*)[^\s;,&<\'"]+/i',          // password=PW (not one already masked)
             '/(<[\w.:-]*' . $key . '>)[^<]+/i',                                                // <Password>PW</Password>, <DbPassword>
             '/((?:key|name)\s*=\s*[\'"][\w.:-]*' . $key . '[\'"]\s+value\s*=\s*)' . $quoted . '/i', // key="Password" value="PW"
-            '/((?:^|\s)(?:(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=)'  // curl -u U:PW, redis-cli -a PW
-                . '|--(?i:[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)\s+(?!-)'                       // --redis-password PW, --token PW (not --no-password -h)
-                . '|-[A-Za-z]*u(?=[\'"]|[^\s\'":=]*:)))(?:' . $quoted . '|[^\s\'"]+)/',        // curl -uU:PW (not mysql -uUSER)
-            '/((?:^|\s)-p|(?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/', // mysql -pPW, mongosh -p PW, mosquitto_sub -P PW (not ports: -p6379, -P 3306)
+            '/((?:^|\s)(?:-[A-Za-z]*u|-a|--user|--pass(?:word)?|--auth|--requirepass)(?:\s+|=))(?:' . $quoted . '|[^\s\'"]+)/', // curl -u U:PW, redis-cli -a PW
+            '/((?:^|\s)-p)(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/',                   // mysql -pPW, -p'PW' (not ports: -p6379)
             '/\b((?:basic|bearer|token)\s+)[A-Za-z0-9+\/=._~-]{8,}/i',                         // Authorization: Bearer/Token TOKEN
             // Last, so that host:port,password=PW is masked by the rule above and not cut at an '@' inside PW.
             '#((?:^|[\s\'"=,;(\[{>])[^\s:/@\'"=,;()\[\]{}<>]*:)(?!/|sha256:)[^\s\'"]+@(?=[A-Za-z0-9\[(])#', // user:PW@host, user:PW@tcp(host:port): no scheme
         ], ['$1***@', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***', '$1***@'], $line);
+        // Formats added later run on the result, so they cannot change what the rules above mask.
+        return preg_replace([
+            '/((?:^|\s)--(?i:[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)\s+(?!-))(?:' . $quoted . '|[^\s\'"]+)/', // --redis-password PW, --token PW (not --no-password -h)
+            '/((?:^|\s)-[A-Za-z]*u(?=[\'"]|[^\s\'":=]*:))(?:' . $quoted . '|[^\s\'"]+)/',      // curl -uU:PW (not mysql -uUSER)
+            '/((?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+(?:\s|$))[^\s\'"]\S*)/', // mongosh -p PW, mosquitto_sub -P PW (not ports: -P 3306)
+        ], '$1***', $line);
     }
 
     // ---------- shared folders ----------
