@@ -73,7 +73,10 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
   that is not a real problem gets a `nosemgrep: <rule id>` comment with the reason, never a blanket skip.
 - Release: run *Actions > Release* on `main`. In *notes*, separate changes with `;`. The workflow
   tests, builds, tags and publishes the GitHub release with the `.txz` and the filled-in `.plg`;
-  nothing is committed back to `main`. Anyone can verify a release with `bash build.sh VERSION` on its tag.
+  nothing is committed back to `main`. Tick *Pre-release* to test on a server first: install it from
+  `releases/download/VERSION/dependency.scanner.plg`, since `releases/latest` skips it, then publish it to
+  everyone with `gh release edit VERSION --prerelease=false --latest`.
+  Anyone can verify a release with `bash build.sh VERSION` on its tag.
 - It runs on a real Unraid server, but CI can't test what only a server shows: detection on real
   containers, styling in each theme, the 2 s spaces keeping long scans alive behind nginx, and Stop
   ending the scanner. Check those on a server after changing the page, `scan.php` or the scanner.
