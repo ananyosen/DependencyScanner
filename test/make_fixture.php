@@ -59,6 +59,14 @@ $all = [
         'cmd' => ['start.sh', '--redis-password', 'pw10@immich_redis',                     // secret in the argument after its flag
             'app --db-password=dbpw18 --db-host immich_postgres',
             'redis-cli -h immich_redis --pass rpw19 ping',
+            'mongosh --host immich_postgres -u root -p mgpw32',
+            'mosquitto_sub -h immich_redis -p 1883 -u user -P mqpw33 -t up',                   // -p is the port, -P the password
+            'app --redis-password rpw34 --redis-host immich_redis',
+            'curl -uadmin:cupw35 http://immich_machine_learning:3003',
+            'redis-cli -h immich_redis --passwd rpw36 ping',
+            'app --token tk37 --redis-host immich_redis',                                      // shorter than 8 characters
+            'mkdir -p /data/up && psql --no-password -h immich_postgres',                      // no secret: stays as it is
+            '-p', 'pw38@immich_redis',                                                         // -p and its value as two arguments
             'MYSQL_PWD=mypw23 mysqladmin ping -h immich_postgres',
             'wget -q --http-user=u --http-password=wgpw24 http://immich_machine_learning:3003',
             'curl -fs -H "Authorization: Basic dXNlcjpwYXNzd29yZA==" http://immich_machine_learning:3003',
