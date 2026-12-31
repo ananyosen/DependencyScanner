@@ -13,8 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Unraid 6.12 ships PHP 8.2, Unraid 7 ships PHP 8.3.
-        php: ['8.2', '8.3']
+        # Unraid 6.12 ships PHP 8.2, early Unraid 7 releases PHP 8.3, current ones (7.2.8, 7.3.4) PHP 8.4.
+        php: ['8.2', '8.3', '8.4']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

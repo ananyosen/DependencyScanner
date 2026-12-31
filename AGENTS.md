@@ -65,7 +65,7 @@ test/                          fixtures, run_tests.php, check_plg.php, check_bui
 
 ## Test and release
 
-- CI (PHP 8.2 and 8.3): `php -l`, `node --check`, `php test/run_tests.php` (fixture expectations and the
+- CI (PHP 8.2, 8.3 and 8.4): `php -l`, `node --check`, `php test/run_tests.php` (fixture expectations and the
   read-only audit) and `bash test/check_build.sh`. The dev machine is Windows without PHP, so CI is
   where the PHP gets tested.
 - Security (GitHub only): ClamAV on the built package, Semgrep (`--error`, `test/` excluded) and CodeQL.
