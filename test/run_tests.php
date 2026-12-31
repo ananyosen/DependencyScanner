@@ -134,6 +134,11 @@ check(evidenceHas($d, 'immich_server', 'immich_redis', 'ConnectionStrings__Redis
 foreach ([
     ['immich_server', 'immich_redis', 'env CACHE_URL=redis://:***@immich_redis:6379/0'],
     ['immich_server', 'immich_redis', 'env HTTP_PROXY=http://vpnuser:***@immich_redis:8888'],
+    ['immich_server', 'immich_redis', 'env GIT_REMOTE=https://***@immich_redis:3000/u/repo.git'],
+    ['immich_server', 'immich_redis', 'env GIT_MIRROR=https://***@immich_redis:3000/u/repo.git'],
+    ['immich_server', 'immich_redis', 'env SSH_REMOTE=ssh://git@immich_redis:2222/u/repo.git'],
+    ['immich_server', 'immich_redis', 'env SUBS_API=http://immich_redis:6767/api?key=***&x=1'],
+    ['immich_server', 'immich_redis', 'env SUBS_FEED=http://immich_redis:6767/feed?x=1&auth=***'],
     ['immich_server', 'immich_postgres', 'env MONGO_URL=mongodb://root:***@immich_postgres:27017,immich_redis:27017/app?authSource=admin'],
     ['immich_server', 'immich_redis', 'env MONGO_URL=mongodb://root:***@immich_postgres:27017,immich_redis:27017/app?authSource=admin'],
     ['immich_server', 'immich_postgres', 'env SQL_CONNECTION=Server=immich_postgres,1433;User Id=sa;Pwd=***;'],
@@ -182,6 +187,7 @@ check(array_column(array_filter($d['containers'], fn($c) => !$c['running']), 'na
 $leaks = array_filter(['hunter2', 'sup3rs3cret', 'Sup3rSecretDbPw', 'grafpw', 'connpw1', 'qspw5', 'cmdpw3', 'mypw4', 'hcpw2', 'tok3n12345678',
     'mgpw32', 'mqpw33', 'rpw34', 'cupw35', 'rpw36', 'tk37', 'pw38',
     'w0rd9', 'pw10', '9dbpw8', 'ret11', 'is;pw6', 'sa1t', 'n0nce12', 'xmlpw12', 'attr pw13', 'Ab/cd+Ef', 'apik3y12345', 'pap3rt0ken99', 'tail16',
+    'gittk40', 'gittk41', 'qkpw42', 'qapw43',
     'rpw1', 'pxpw2', 'mgpw3', 'mspw5', 'lp pw6', 'jspw12', 'dbpw18', 'rpw19', 'mypw23', 'wgpw24', 'dXNlcjpwYXNzd29yZA', 'mypw15', 'pgpw22',
     'cfpw26', 'cfpw27', 'cfpw28', 'cfpw30', 'cfpw31', 'dsnpw14', 'pw@15'],
     fn($s) => str_contains($json, $s));

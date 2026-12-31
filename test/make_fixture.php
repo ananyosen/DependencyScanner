@@ -51,6 +51,11 @@ $all = [
         // only immich_* containers (other names here would add edges).
         'CACHE_URL=redis://:rpw1@immich_redis:6379/0',                                      // URL with a password and no user
         'HTTP_PROXY=http://vpnuser:pxpw2@immich_redis:8888',                                // proxy URL with credentials
+        'GIT_REMOTE=https://gittk40@immich_redis:3000/u/repo.git',                          // token as the URL user
+        'GIT_MIRROR=https://gittk41:@immich_redis:3000/u/repo.git',                         // the same with an empty password
+        'SSH_REMOTE=ssh://git@immich_redis:2222/u/repo.git',                                // a plain user name stays
+        'SUBS_API=http://immich_redis:6767/api?key=qkpw42&x=1',                             // query parameters
+        'SUBS_FEED=http://immich_redis:6767/feed?x=1&auth=qapw43',
         'MONGO_URL=mongodb://root:mgpw3@immich_postgres:27017,immich_redis:27017/app?authSource=admin',   // several hosts
         'SQL_CONNECTION=Server=immich_postgres,1433;User Id=sa;Pwd=mspw5;',                 // ADO.NET Pwd=
         "PG_DSN=host=immich_postgres port=5432 user=immich password='lp pw6' dbname=immich", // libpq keywords, quoted password

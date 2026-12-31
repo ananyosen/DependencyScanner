@@ -494,6 +494,8 @@ final class Scanner {
             '/((?:^|\s)--(?i:[\w-]*(?:' . SECRET_WORDS . ')[\w-]*)\s+(?!-))(?:' . $quoted . '|[^\s\'"]+)/', // --redis-password PW, --token PW (not --no-password -h)
             '/((?:^|\s)-[A-Za-z]*u(?=[\'"]|[^\s\'":=]*:))(?:' . $quoted . '|[^\s\'"]+)/',      // curl -uU:PW (not mysql -uUSER)
             '/((?:^|(?<!mkdir)\s)-[pP]\s+(?!-))(?:' . $quoted . '|(?!\d+[;|&)\]},`\'"]*(?:\s|$))[^\s\'"]\S*)/', // mongosh -p PW, mosquitto_sub -P PW (not ports: -P 3306)
+            '#(https?://(?=[^\s:/?\#@\'"]+:?@))\S+?(?=@[^@/\s\'"]+(?:[/?\#\s\'"]|$))#',        // https://TOKEN@host
+            '/((?:[?&]|&amp;)(?:key|auth)=)(?!\*\*\*)[^\s;,&<\'"]+/i',                         // ?key=PW, &auth=PW
         ], '$1***', $line);
     }
 
